@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Extensions.Explorer;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Projects;
@@ -36,6 +37,18 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
 
     public ObservableCollection<ExplorerNode> Nodes { get; } = [];
+
+    /// <summary>
+    /// The templates of extensions for new items and new projects.
+    /// </summary>
+    public OfferedTemplateChoices OfferedTemplates { get; } = new();
+
+    /// <summary>
+    /// The rows that extensions add to the tree. Null while none run.
+    /// </summary>
+    [ObservableProperty]
+    public partial IAddedEntries? Added { get; set; }
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EditFileLabel), nameof(PinLabel))] public partial ExplorerNode? SelectedNode { get; set; }
     /// <summary>Shows only files whose name contains this text, with their folders expanded.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] public partial string Filter { get; set; } = "";
@@ -66,11 +79,35 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         if (filtering && _stateBeforeFilter == null) _stateBeforeFilter = ExplorerNode.CaptureState(Nodes);
         NotifyPlaceholders();
         if (_host.WorkspacePath == null) return;
-        if (filtering) { Rebuild(keepState: false); return; }
+        if (filtering)
+        {
+            var search = Added?.SearchAsync(value.Trim());
+            Rebuild(keepState: false);
+            ShowFoundAsync(search).Forget(error => _host.ReportStatus(error.Message));
+            return;
+        }
+
+        Added?.EndSearch();
         var state = _stateBeforeFilter; _stateBeforeFilter = null;
         Rebuild(keepState: false);
         if (state is { } previous) ExplorerNode.RestoreState(Nodes, previous);
     }
+    // What extensions find comes later than the files of projects, and can be where the tree has no node yet.
+    private async Task ShowFoundAsync(Task<bool>? search)
+    {
+        if (search is null || !await search)
+        {
+            return;
+        }
+
+        var selected = SelectedNode?.Key;
+        Rebuild(keepState: false);
+        if (ShownRows(Nodes).FirstOrDefault(node => node.Key == selected) is { } again)
+        {
+            again.IsSelected = true;
+        }
+    }
+
     [RelayCommand] private void ClearFilter() => Filter = "";
     [RelayCommand] private void ToggleNesting()
     {
@@ -131,13 +168,26 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         }
         var nesting = NestingMode;
         var view = EffectiveProjectView;
-        var projects = _projects.Where(project => view.IsShown(project.ProjectPath)).Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : ExplorerNode.ForFilteredProject(project, filter, nesting))
-            .OfType<ExplorerNode>().ToArray();
+        var projects = _projects
+            .Where(project => view.IsShown(project.ProjectPath))
+            .Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : Filtered(project, filter, nesting))
+            .OfType<ExplorerNode>()
+            .ToArray();
         var (children, loadedDetail) = WithUnloadedProjects(projects, view, filter.Length > 0);
         RefreshProjectViewState();
-        if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+        var hasRows = children.Length > 0 || (filter.Length > 0 && Added?.HasFoundIn(projectPath: null) == true);
+        if (_host.WorkspacePath is { } workspace && hasRows && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+        {
             Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail, SolutionFolders));
-        else foreach (var project in children) Nodes.Add(project);
+        }
+        else
+        {
+            foreach (var project in children)
+            {
+                Nodes.Add(project);
+            }
+        }
+
         Arrange();
 
         void Arrange()
@@ -147,6 +197,13 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
             else if (keepState) ExplorerNode.RestoreState(Nodes, state);
             if (filter.Length > 0 || keepState) MarkAgain(marked);
         }
+    }
+
+    private ExplorerNode? Filtered(WorkspaceProject project, string filter, FileNestingMode nesting)
+    {
+        var hasFound = Added?.HasFoundIn(project.ProjectPath) == true;
+
+        return ExplorerNode.ForFilteredProject(project, filter, nesting) ?? (hasFound ? ExplorerNode.ForProjectWithoutMatches(project) : null);
     }
 
     /// <summary>

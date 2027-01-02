@@ -26,7 +26,7 @@ public sealed record CodeSnippet(string Shortcut, string Title, string Extension
 }
 
 /// <summary>Where a snippet comes from. A snippet of the repository overrides a personal one with the same shortcut, which overrides a built-in one.</summary>
-public enum SnippetSource { BuiltIn, Personal, Repository }
+public enum SnippetSource { BuiltIn, Extension, Personal, Repository }
 
 public abstract record SnippetPart;
 public sealed record SnippetLiteral(string Text) : SnippetPart;

@@ -7,10 +7,12 @@ using CommunityToolkit.Mvvm.Input;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Rendering;
+using WpfStudio.App.Controls.Editor.Help;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Git;
 using WpfStudio.Core.Text;
+using WpfStudio.Extensibility.Languages.Lenses;
 using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.App.Controls.Editor;
@@ -27,6 +29,7 @@ internal sealed class EditorAnnotations
 {
     private readonly EditorSurface _owner;
     private readonly GitChangeMargin _changeMargin;
+    private readonly OfferedLenses _offers;
     /// <summary>A declaration with a row above it; its offsets follow edits.</summary>
     private class TrackedRow(int start, int end)
     {
@@ -40,6 +43,11 @@ internal sealed class EditorAnnotations
     {
         public int Position { get; set; } = position;
         public CodeLensEntry Entry { get; } = entry;
+
+        /// <summary>
+        /// What extensions say about it, kept until they answer again.
+        /// </summary>
+        public IReadOnlyList<ElementLens> Offers { get; set; } = [];
     }
     private List<TrackedLens> _lenses = [];
     /// <summary>The declarations in the text, while lenses are still to come for them. One that has its lens already shows that.</summary>
@@ -58,6 +66,7 @@ internal sealed class EditorAnnotations
     public EditorAnnotations(EditorSurface owner)
     {
         _owner = owner;
+        _offers = new OfferedLenses(owner);
         _changeMargin = new GitChangeMargin(owner, this);
         var numbers = owner.TextArea.LeftMargins.OfType<LineNumberMargin>().FirstOrDefault();
         owner.TextArea.LeftMargins.Insert(numbers is null ? owner.TextArea.LeftMargins.Count : owner.TextArea.LeftMargins.IndexOf(numbers) + 1, _changeMargin);
@@ -68,11 +77,42 @@ internal sealed class EditorAnnotations
 
     public void CloseChangePopup() => _changePopup.IsOpen = false;
 
-    public void ClosePopups() { _changePopup.IsOpen = false; _historyPopup.IsOpen = false; }
+    public void ClosePopups()
+    {
+        _changePopup.IsOpen = false;
+        _historyPopup.IsOpen = false;
+        _offers.Close();
+    }
 
     public bool IsHistoryOpen => _historyPopup.IsOpen;
 
-    public void ClearCodeLens() { _lenses = []; DropReserved(); }
+    public void ClearCodeLens()
+    {
+        _lenses = [];
+        _offers.Stop();
+        DropReserved();
+    }
+
+    /// <summary>
+    /// Asks extensions what they say about the declarations.
+    /// </summary>
+    public void AskExtensions() => AskExtensionsAsync().Forget();
+
+    private async Task AskExtensionsAsync()
+    {
+        var asked = _lenses;
+        if (await _offers.FindAsync([.. asked.Select(lens => lens.Entry)]) is not { } offers)
+        {
+            return;
+        }
+
+        foreach (var lens in asked)
+        {
+            lens.Offers = [.. offers[lens.Entry.Position]];
+        }
+
+        _owner.TextArea.TextView.Redraw();
+    }
 
     private bool ShowsLensRows => _owner.ViewModel is { IsCSharp: true } vm && (vm.ShowCodeLens || vm.ShowInlineBlame);
 
@@ -106,11 +146,14 @@ internal sealed class EditorAnnotations
                 var first = _owner.Document.GetLineByNumber(Math.Clamp(entry.StartLine > 0 ? entry.StartLine : entry.Line, 1, _owner.Document.LineCount));
                 var last = _owner.Document.GetLineByNumber(Math.Clamp(Math.Max(entry.EndLine, first.LineNumber), 1, _owner.Document.LineCount));
                 int start = TextUtilities.GetLeadingWhitespace(_owner.Document, first).EndOffset;
+                var before = previous.Find(lens => lens.Position == entry.Position);
                 _lenses.Add(new(entry.Position, start, last.EndOffset, entry)
                 {
-                    History = (previous.Find(lens => lens.Position == entry.Position) ?? _reserved.Find(row => row.Start == start))?.History
+                    History = (before ?? _reserved.Find(row => row.Start == start))?.History,
+                    Offers = before?.Offers ?? []
                 });
             }
+            AskExtensions();
         }
         if (_owner.ViewModel is not { AwaitsCodeLens: true }) DropReserved();
         _owner.TextArea.TextView.Redraw();
@@ -227,6 +270,18 @@ internal sealed class EditorAnnotations
                 OnClick(debug, () => vm.RequestTest(entry, debug: true));
                 row.Children.Add(run); row.Children.Add(Annotation("  ")); row.Children.Add(debug);
             }
+        if (vm.ShowCodeLens)
+        {
+            foreach (var offer in lenses.SelectMany(lens => lens.Offers))
+            {
+                Separator();
+                var link = LensLink(offer.Text);
+                link.ToolTip = offer.ToolTip;
+                OnClick(link, () => _offers.ShowAsync(offer, link).Forget());
+                row.Children.Add(link);
+            }
+        }
+
         if (HistoryLink(vm, lenses[0], lenses[0].Entry.Name) is { } history)
         {
             Separator();

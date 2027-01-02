@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
+using WpfStudio.Extensions.Templates;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -31,6 +32,12 @@ public abstract partial class ExplorerForm(string title, string intro, Func<Task
 public sealed record ExplorerItemKind(string Label, string Detail, string Icon, CodeItemKind? Code = null, bool IsFolder = false)
 {
     public bool IsCode => Code is not null;
+
+    /// <summary>
+    /// The template of an extension that makes it, or null for WpfStudio's own kinds.
+    /// </summary>
+    public ExtensionTemplate? Template { get; init; }
+
     public override string ToString() => Label;
 
     public static IReadOnlyList<ExplorerItemKind> All { get; } =
@@ -70,7 +77,22 @@ public sealed partial class ExplorerNameForm : ExplorerForm
     [ObservableProperty] public partial bool OfferTypeRename { get; set; }
     [ObservableProperty] public partial bool RenameType { get; set; } = true;
     [ObservableProperty] public partial string TypeRenameLabel { get; set; } = "";
-    partial void OnSelectedKindChanged(ExplorerItemKind? value) => Recheck();
+
+    /// <summary>
+    /// The name to begin with when the user chooses a kind that comes from a template.
+    /// </summary>
+    public Func<ExtensionTemplate, string>? SuggestName { get; init; }
+
+    partial void OnSelectedKindChanged(ExplorerItemKind? value)
+    {
+        if (value?.Template is { } template && SuggestName?.Invoke(template) is { Length: > 0 } name)
+        {
+            Name = name;
+        }
+
+        Recheck();
+    }
+
     partial void OnNameChanged(string value) => Recheck();
     protected override string? Validate() => _validate is null ? null : _validate(SelectedKind, Name);
 }

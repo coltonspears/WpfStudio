@@ -34,9 +34,17 @@ public sealed class OutputLog(string name)
     /// <summary>The log was emptied, or lost its oldest lines: read <see cref="Text"/> again.</summary>
     public event Action? Replaced;
 
-    public void Append(string line)
+    /// <summary>
+    /// Adds a line at the end.
+    /// </summary>
+    /// <param name="line">The line, without its end.</param>
+    public void Append(string line) => Write(line + Environment.NewLine);
+
+    /// <summary>
+    /// Adds text that has its own line breaks.
+    /// </summary>
+    public void Write(string added)
     {
-        var added = line + Environment.NewLine;
         _text.Append(added);
         _whole = null;
         if (_text.Length <= MaximumLength)

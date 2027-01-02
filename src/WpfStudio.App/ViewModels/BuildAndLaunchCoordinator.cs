@@ -13,6 +13,8 @@ using WpfStudio.Hosting;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Runtime.Inspection;
 using WpfStudio.Workspace;
+using WpfStudio.Extensibility.Ide.Building;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -57,6 +59,11 @@ internal interface IBuildAndLaunchHost
     void BuildStarted();
     /// <summary>The build failed, and was not stopped by the user.</summary>
     void BuildFailed();
+
+    /// <summary>
+    /// Carries the start and the end of each build to extensions.
+    /// </summary>
+    IMessenger Messenger { get; }
     void ReportBackgroundFault(Exception fault);
 }
 
@@ -209,12 +216,31 @@ internal sealed partial class BuildAndLaunchCoordinator(
             BuildResult result;
             if (operation == BuildOperation.Run) host.AppRunStarting(path);
             else host.BuildStarted();
-            try { result = await host.Build.RunAsync(request, progress, lease.Token); }
+            var action = ActionOf(operation);
+            if (action is { } started)
+            {
+                host.Messenger.Send(new BuildStartedMessage(started, target));
+            }
+
+            var kind = BuildResultKind.Failed;
+            try
+            {
+                result = await host.Build.RunAsync(request, progress, lease.Token);
+                kind = result.Cancelled ? BuildResultKind.Cancelled : result.ExitCode == 0 ? BuildResultKind.Succeeded : BuildResultKind.Failed;
+            }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
                 // "Nothing (run the last build)" with no build yet.
                 progress.Flush(); host.AppendOutput(exception.Message, source); host.Status = exception.Message;
                 return;
+            }
+            finally
+            {
+                // Also after a fault: whoever heard the start waits for the end.
+                if (action is { } ended)
+                {
+                    host.Messenger.Send(new BuildEndedMessage(ended, target, kind));
+                }
             }
             progress.Flush();
             host.Status = result.Cancelled ? "Cancelled" : result.ExitCode == 0 ? label + " succeeded" + scope : label + $" failed (exit {result.ExitCode})";
@@ -422,6 +448,14 @@ internal sealed partial class BuildAndLaunchCoordinator(
             lifecycle.EndOperation(operation);
         }
     });
+
+    private static BuildAction? ActionOf(BuildOperation operation) => operation switch
+    {
+        BuildOperation.Build   => BuildAction.Build,
+        BuildOperation.Rebuild => BuildAction.Rebuild,
+        BuildOperation.Clean   => BuildAction.Clean,
+        _                      => null
+    };
 
     private static Process StartTarget(ProcessStartInfo start)
     {

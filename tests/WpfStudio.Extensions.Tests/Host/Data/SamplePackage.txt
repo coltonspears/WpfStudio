@@ -1,0 +1,95 @@
+using System;
+using System.ComponentModel;
+using System.ComponentModel.Composition;
+using System.ComponentModel.Design;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Controls;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using Task = System.Threading.Tasks.Task;
+
+// A small extension as people write them for Visual Studio. The tests compile it against the stand-ins.
+namespace Sample
+{
+    [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
+    [Guid("11111111-2222-3333-4444-555555555555")]
+    [ProvideMenuResource("Menus.ctmenu", 1)]
+    [ProvideToolWindow(typeof(SampleWindow))]
+    [ProvideOptionPage(typeof(SampleOptions), "Sample", "General", 0, 0, true)]
+    public sealed class SamplePackage : AsyncPackage
+    {
+        public static int Runs;
+
+        protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var commands = (OleMenuCommandService)await GetServiceAsync(typeof(IMenuCommandService));
+            var command = new OleMenuCommand(Execute, new CommandID(new Guid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), 0x0100));
+            command.BeforeQueryStatus += (sender, e) => ((OleMenuCommand)sender).Text = "Ran " + Runs + " times";
+            commands.AddCommand(command);
+        }
+
+        private void Execute(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            Runs++;
+            if (((SampleOptions)GetDialogPage(typeof(SampleOptions))).Fails)
+            {
+                throw new InvalidOperationException("The sample was told to fail.");
+            }
+
+            var window = (SampleWindow)FindToolWindow(typeof(SampleWindow), 0, true);
+            ((IVsWindowFrame)window.Frame).Show();
+        }
+    }
+
+    [Guid("99999999-2222-3333-4444-555555555555")]
+    public sealed class SampleWindow : ToolWindowPane
+    {
+        public SampleWindow() : base(null)
+        {
+            Caption = "Sample window";
+            var panel = new StackPanel();
+            var text = new TextBlock { Text = "This window comes from an extension.", Margin = new System.Windows.Thickness(12) };
+            text.SetResourceReference(TextBlock.ForegroundProperty, VsBrushes.ToolWindowTextKey);
+            panel.Children.Add(text);
+            panel.Children.Add(new Button { Content = "A button", Margin = new System.Windows.Thickness(12) });
+            Content = panel;
+        }
+    }
+
+    [Guid("88888888-2222-3333-4444-555555555555")]
+    public sealed class SampleOptions : DialogPage
+    {
+        [Category("Behaviour")]
+        [DisplayName("Fails")]
+        [Description("Whether the command fails.")]
+        public bool Fails { get; set; }
+
+        [Category("Behaviour")]
+        [DisplayName("Greeting")]
+        public string Greeting { get; set; } = "Hello";
+    }
+
+    public sealed class SamplePart
+    {
+        private readonly IServiceProvider _services;
+
+        [ImportingConstructor]
+        public SamplePart(SVsServiceProvider services) => _services = services;
+
+        [Export]
+        public Func<string> Greeting => () => _services.GetService(typeof(SVsSolution)) is IVsSolution ? "found " + typeof(IVsSolution).FullName : "nothing";
+    }
+
+    // Nobody exports this contract, so the part must be left out without harm to the others.
+    public sealed class SamplePartWithoutImports
+    {
+        [Import("Sample.Nowhere")]
+        public object Missing { get; set; }
+
+        [Export]
+        public Func<string> Greeting => () => "never";
+    }
+}

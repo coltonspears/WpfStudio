@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What extensions made for WpfStudio are written against. The window's own code and the translation of Visual Studio extensions use the same types. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>WpfStudio.Extensibility</PackageId>
+    <Description>Everything an extension for WpfStudio is made of: commands, panes, settings, help with code, tools for coding agents, and access to the solution, the editors, builds and the debugger.</Description>
+    <Authors>WpfStudio</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/coltonspears/WpfStudio</PackageProjectUrl>
+    <!-- The package holds the comments, which an author sees while typing. -->
+    <CopyDocumentationFileToOutputDirectory>true</CopyDocumentationFileToOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.12" />
+  </ItemGroup>
+
+  <!-- Make a project that uses the package turn into a .vsix file when it is built. -->
+  <ItemGroup>
+    <None Include="build\*" Pack="true" PackagePath="build" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WpfStudio.Bridge\WpfStudio.Bridge.csproj" />
+  </ItemGroup>
+
+</Project>

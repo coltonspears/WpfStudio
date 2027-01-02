@@ -5,6 +5,8 @@ using WpfStudio.Workspace;
 
 using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.XamlAnalysis;
+using WpfStudio.App.Features.Extensions.Languages;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -72,7 +74,18 @@ public sealed partial class ShellViewModel
 
     private async Task FindLanguageSymbolReferencesAsync()
     {
-        if (ActiveDocument is not { } editor || !editor.IsXaml && !editor.IsCSharp) return;
+        if (ActiveDocument is not { } editor || editor.RunsInExtension(CodeCommand.FindReferences))
+        {
+            return;
+        }
+
+        if (!editor.IsXaml && !editor.IsCSharp)
+        {
+            await OfferedCode.FindReferencesAsync(editor);
+
+            return;
+        }
+
         if (!_workspace.IsConnected)
         {
             if (editor.IsXaml) FindResourceReferences();
@@ -163,7 +176,18 @@ public sealed partial class ShellViewModel
 
     private async Task RenameLanguageSymbolAsync()
     {
-        if (ActiveDocument is not { } editor || editor.IsReadOnly || !editor.IsXaml && !editor.IsCSharp) return;
+        if (ActiveDocument is not { } editor || editor.IsReadOnly || editor.RunsInExtension(CodeCommand.Rename))
+        {
+            return;
+        }
+
+        if (!editor.IsXaml && !editor.IsCSharp)
+        {
+            await OfferedCode.RenameAsync(editor);
+
+            return;
+        }
+
         if (!_workspace.IsConnected)
         {
             if (editor.IsXaml) await RenameResourceAtCaretAsync();

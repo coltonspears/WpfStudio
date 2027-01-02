@@ -1,0 +1,13 @@
+{
+  // Comments are allowed.
+  "categories": {
+    "tools.sample": { "title": "Sample Settings" },
+    "tools.sample.colors": { "title": "@Resource;{11111111-2222-3333-4444-555555555555}" }
+  },
+  "properties": {
+    "tools.sample.size": { "type": "integer", "default": 4, "minimum": 1, "maximum": 8, "title": "Size", "order": 1 },
+    "tools.sample.isLoud": { "type": "boolean", "default": true, "title": "Loud", "description": "Says it twice.", "order": 0 },
+    "tools.sample.colors.main": { "type": "string", "default": "red", "enum": [ "red", "blue" ], "enumItemLabels": [ "Red like a rose", "Blue like the sky" ] },
+    "tools.sample.words": { "type": "array", "default": [ "one", "two" ], "title": "Words", "order": 2 },
+  }
+}

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Loads Visual Studio extensions and gives them the services they ask for. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Extensions call many services on the UI thread and expect an answer at once, and a service can't say so in its signature. -->
+    <NoWarn>$(NoWarn);VSTHRD010;VSTHRD003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WpfStudio.Contracts\WpfStudio.Contracts.csproj" />
+    <ProjectReference Include="..\WpfStudio.Extensions\WpfStudio.Extensions.csproj" />
+    <ProjectReference Include="..\WpfStudio.LanguageServers\WpfStudio.LanguageServers.csproj" />
+    <ProjectReference Include="..\WpfStudio.VisualStudio.Compat\WpfStudio.VisualStudio.Compat.csproj" />
+    <ProjectReference Include="..\WpfStudio.VisualStudio.Editor\WpfStudio.VisualStudio.Editor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.12" />
+  </ItemGroup>
+
+  <!-- Windows Forms is only needed to show windows that extensions wrote with it. -->
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Tests" />
+  </ItemGroup>
+
+</Project>

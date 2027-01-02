@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Menu tables compiled from the .vsct files beside them with the compiler of the Visual Studio SDK. -->
+    <None Include="Menus\Data\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- An extension that the tests compile against the stand-ins. -->
+    <None Include="Host\Data\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Building the sample extension makes this package. -->
+    <None Include="..\..\samples\TodoExtension\bin\$(Configuration)\net10.0-windows\TodoExtension.vsix" Link="TodoExtension.vsix" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\TodoExtension\TodoExtension.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\WpfStudio.Contracts\WpfStudio.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\WpfStudio.Extensions\WpfStudio.Extensions.csproj" />
+    <ProjectReference Include="..\..\src\WpfStudio.Extensions.Host\WpfStudio.Extensions.Host.csproj" />
+  </ItemGroup>
+
+</Project>

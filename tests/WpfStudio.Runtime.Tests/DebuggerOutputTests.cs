@@ -95,6 +95,23 @@ public sealed class DebuggerOutputTests
     }
 
     [Fact]
+    public async Task TheDebuggedProcessIsKnownUntilItEnds()
+    {
+        var dispatcher = new QueuedDispatcher();
+        await using var viewModel = new DebuggerViewModel(new DebugSession(), dispatcher, new NoDebugAdapter(), new WeakReferenceMessenger());
+        var onEvent = typeof(DebuggerViewModel).GetMethod("OnDebugEvent", BindingFlags.NonPublic | BindingFlags.Instance)!.CreateDelegate<Action<DebugEvent>>(viewModel);
+
+        onEvent(new DebugEvent("process", JsonDocument.Parse("""{"systemProcessId":4711}""").RootElement));
+        dispatcher.Drain();
+        var running = viewModel.DebuggedProcessId;
+        onEvent(new DebugEvent("terminated", JsonDocument.Parse("{}").RootElement));
+        dispatcher.Drain();
+
+        Assert.Equal(4711, running);
+        Assert.Null(viewModel.DebuggedProcessId);
+    }
+
+    [Fact]
     public async Task TheChosenBreakpointIsAnnouncedAsASourceLine()
     {
         var messenger = new WeakReferenceMessenger();

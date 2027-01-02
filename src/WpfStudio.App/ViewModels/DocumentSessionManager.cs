@@ -202,6 +202,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             Preview = DocumentPreviewViewModel.For(state, host.Editor, host.Dispatcher, message => { host.Status = message; host.AppendOutput(message); }),
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
+            ShownEditors = host.Features.Extensions.Added.Editors,
+            CodeHelp = host.Features.Extensions.Added.CodeHelp,
             ReferenceCounts = host.ReferenceCounts,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
             DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
@@ -366,6 +368,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         var written = false;
         try
         {
+            host.Messenger.Send(new DocumentSavingMessage(doc.State));
             var note = asIs ? "" : await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
             written = true;

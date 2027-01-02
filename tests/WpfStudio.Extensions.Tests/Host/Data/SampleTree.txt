@@ -1,0 +1,314 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.ComponentModel.Composition;
+using System.Linq;
+using Task = System.Threading.Tasks.Task;
+using System.Windows;
+using Microsoft.Internal.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Imaging;
+using Microsoft.VisualStudio.Imaging.Interop;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Utilities;
+
+namespace SampleTree
+{
+    [Export(typeof(IAttachedCollectionSourceProvider))]
+    [Name("SampleNotes")]
+    [Order(Before = HierarchyItemsProviderNames.Contains)]
+    internal sealed class NotesProvider : IAttachedCollectionSourceProvider
+    {
+        public static readonly Notes Notes = new Notes();
+
+        public IEnumerable<IAttachedRelationship> GetRelationships(object item)
+        {
+            yield return new Relationship(KnownRelationships.Contains);
+            yield return new Relationship(KnownRelationships.ContainedBy);
+        }
+
+        public IAttachedCollectionSource CreateCollectionSource(object item, string relationshipName)
+        {
+            if (item is Note note)
+            {
+                return relationshipName == KnownRelationships.Contains ? note : (IAttachedCollectionSource)new Above(note);
+            }
+
+            if (relationshipName == KnownRelationships.Contains && item is IVsHierarchyItem row && HierarchyUtilities.IsSolutionNode(row.HierarchyIdentity))
+            {
+                Notes.Solution = row;
+
+                return Notes;
+            }
+
+            return null;
+        }
+    }
+
+    [Export(typeof(IAttachedCollectionSourceProvider))]
+    [Name("SampleLate")]
+    [AppliesToUIContext("adfc4e61-0397-11d1-9f4e-00a0c911004f")]
+    internal sealed class LateProvider : IAttachedCollectionSourceProvider
+    {
+        public IEnumerable<IAttachedRelationship> GetRelationships(object item)
+        {
+            return Enumerable.Empty<IAttachedRelationship>();
+        }
+
+        public IAttachedCollectionSource CreateCollectionSource(object item, string relationshipName)
+        {
+            return relationshipName == KnownRelationships.Contains && item is IVsHierarchyItem row && HierarchyUtilities.IsProject(row.HierarchyIdentity)
+                ? new Notes { Items2 = { new Note("of " + row.Text, null) } }
+                : null;
+        }
+    }
+
+    [Export(typeof(ISearchProvider))]
+    [Name("SampleSearch")]
+    [Order(Before = "GraphSearchProvider")]
+    internal sealed class NoteSearch : ISearchProvider
+    {
+        public void Search(IRelationshipSearchParameters parameters, Action<ISearchResult> resultAccumulator)
+        {
+            foreach (var note in NotesProvider.Notes.Items2.SelectMany(note => note.Below).Where(note => note.Text.Contains(parameters.SearchQuery.SearchString)))
+            {
+                resultAccumulator(new Result(note));
+            }
+        }
+
+        private sealed class Result : ISearchResult
+        {
+            private readonly Note note;
+
+            public Result(Note note)
+            {
+                this.note = note;
+            }
+
+            public object GetDisplayItem()
+            {
+                return note;
+            }
+        }
+    }
+
+    internal sealed class Relationship : IAttachedRelationship
+    {
+        public Relationship(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+
+        public string DisplayName => Name;
+    }
+
+    public sealed class Notes : IAttachedCollectionSource, INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public object Solution { get; set; }
+
+        public ObservableCollection<Note> Items2 { get; } = new ObservableCollection<Note>();
+
+        public object SourceItem => this;
+
+        public bool HasItems => Items2.Count > 0;
+
+        public IEnumerable Items => Items2;
+
+        public void Tell()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasItems)));
+        }
+    }
+
+    internal sealed class Above : IAttachedCollectionSource
+    {
+        private readonly Note note;
+
+        public Above(Note note)
+        {
+            this.note = note;
+        }
+
+        public object SourceItem => note;
+
+        public bool HasItems => true;
+
+        public IEnumerable Items => new[] { (object)note.Parent ?? NotesProvider.Notes.Solution };
+    }
+
+    public sealed class Note : IAttachedCollectionSource, ITreeDisplayItem, ITreeDisplayItemWithImages, IInteractionPatternProvider, IInvocationPattern, IContextMenuPattern, IRefreshPattern, IDragDropSourcePattern, IDragDropTargetPattern, IPrioritizedComparable, INotifyPropertyChanged
+    {
+        private string text;
+
+        public Note(string text, Note parent)
+        {
+            this.text = text;
+            Parent = parent;
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public static List<string> Calls { get; } = new List<string>();
+
+        public Note Parent { get; }
+
+        public ObservableCollection<Note> Below { get; } = new ObservableCollection<Note>();
+
+        public object SourceItem => this;
+
+        public bool HasItems => Below.Count > 0;
+
+        public IEnumerable Items => Below;
+
+        public string Text => text;
+
+        public string ToolTipText => "About " + text;
+
+        public object ToolTipContent => null;
+
+        public string StateToolTipText => "Changed";
+
+        public FontWeight FontWeight => HasItems ? FontWeights.Bold : FontWeights.Normal;
+
+        public FontStyle FontStyle => FontStyles.Normal;
+
+        public bool IsCut => false;
+
+        public ImageMoniker IconMoniker => HasItems ? KnownMonikers.FolderClosed : KnownMonikers.TextFile;
+
+        public ImageMoniker ExpandedIconMoniker => HasItems ? KnownMonikers.FolderOpened : KnownMonikers.TextFile;
+
+        public ImageMoniker OverlayIconMoniker => default(ImageMoniker);
+
+        public ImageMoniker StateIconMoniker => HasItems ? default(ImageMoniker) : KnownMonikers.CheckedOutForEditNode;
+
+        public bool CanPreview => !HasItems;
+
+        public IInvocationController InvocationController => new Opener();
+
+        public IContextMenuController ContextMenuController => new Menus();
+
+        public IDragDropSourceController DragDropSourceController => HasItems ? null : new Dragger();
+
+        public DirectionalDropArea SupportedAreas => HasItems ? DirectionalDropArea.On : DirectionalDropArea.None;
+
+        public int Priority => 0;
+
+        public int CompareTo(object other)
+        {
+            return 0;
+        }
+
+        public TPattern GetPattern<TPattern>()
+            where TPattern : class
+        {
+            return this as TPattern;
+        }
+
+        public Task RefreshAsync()
+        {
+            Calls.Add("refresh " + text);
+
+            return Task.CompletedTask;
+        }
+
+        public void CancelLoad()
+        {
+        }
+
+        public void Rename(string name)
+        {
+            text = name;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+        }
+
+        public void OnDragEnter(DirectionalDropArea dropArea, DragEventArgs e)
+        {
+            Calls.Add("enter " + text);
+        }
+
+        public void OnDragOver(DirectionalDropArea dropArea, DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.Move;
+        }
+
+        public void OnDragLeave(DirectionalDropArea dropArea, DragEventArgs e)
+        {
+            Calls.Add("leave " + text);
+        }
+
+        public void OnDrop(DirectionalDropArea dropArea, DragEventArgs e)
+        {
+            Calls.Add("drop " + e.Data.GetData(typeof(string)) + " " + dropArea + " " + text);
+        }
+
+        private sealed class Dragger : IDragDropSourceController
+        {
+            public bool DoDragDrop(IEnumerable<object> items)
+            {
+                Calls.Add("drag " + string.Join(",", items.OfType<Note>().Select(note => note.text)));
+
+                return true;
+            }
+        }
+
+        private sealed class Opener : IInvocationController
+        {
+            public bool Invoke(IEnumerable<object> items, InputSource inputSource, bool preview)
+            {
+                Calls.Add("open " + string.Join(",", items.OfType<Note>().Select(note => note.text)) + " " + preview);
+
+                return true;
+            }
+        }
+
+        private sealed class Menus : IContextMenuController
+        {
+            public bool ShowContextMenu(IEnumerable<object> items, Point location)
+            {
+                var shell = (IVsUIShell)Package.GetGlobalService(typeof(SVsUIShell));
+                var set = new Guid("12121212-2222-3333-4444-555555555555");
+
+                return shell.ShowContextMenu(0, ref set, 7, new[] { new POINTS { x = (short)location.X, y = (short)location.Y } }, null) == 0;
+            }
+        }
+    }
+
+    // What the test does to the extension from outside, by the names of .NET only.
+    internal sealed class Remote
+    {
+        [Export]
+        public Func<string, string> Do => Act;
+
+        private static string Act(string what)
+        {
+            var notes = NotesProvider.Notes;
+            switch (what)
+            {
+                case "fill":
+                    var ideas = new Note("ideas", null);
+                    ideas.Below.Add(new Note("first idea", ideas));
+                    ideas.Below.Add(new Note("second idea", ideas));
+                    notes.Items2.Clear();
+                    Note.Calls.Clear();
+                    notes.Items2.Add(ideas);
+                    notes.Tell();
+                    break;
+                case "rename":
+                    notes.Items2[0].Rename("plans");
+                    break;
+                case "add":
+                    notes.Items2[0].Below.Add(new Note("third idea", notes.Items2[0]));
+                    break;
+            }
+
+            return string.Join("|", Note.Calls);
+        }
+    }
+}

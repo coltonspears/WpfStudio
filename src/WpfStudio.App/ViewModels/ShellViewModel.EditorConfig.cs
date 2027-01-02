@@ -64,6 +64,7 @@ public sealed partial class ShellViewModel
     {
         _editorConfig.Invalidate();
         foreach (var editor in Documents) editor.EditorConfig = _editorConfig.Resolve(editor.State.Path);
+        Messenger.Send(new EditorConfigRefreshedMessage());
     }
 
     /// <summary>The <c>.editorconfig</c> properties of a file, open or not.</summary>

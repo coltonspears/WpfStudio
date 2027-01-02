@@ -17,6 +17,8 @@
         xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties"
         xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources"
         xmlns:services="clr-namespace:WpfStudio.App.Services"
+        xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed"
+        contributed:ContributedItems.Source="{Binding Features.Extensions.Added.Commands}"
         services:FullScreen.IsOn="{Binding IsFullScreen}"
         services:TaskbarWork.State="{Binding TaskbarState}"
         b:FileDrop.Command="{Binding OpenPathsCommand}"
@@ -134,6 +136,11 @@
 
     <DockPanel Grid.Row="2"
                b:OverlayCover.IsWatched="True">
+    <contributed:ContributedToolbarView DockPanel.Dock="Top"
+                                        DataContext="{Binding Features.Extensions.Added.Commands.Toolbar}"
+                                        Visibility="{Binding HasNodes, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+    <contributed:InfoBarsView DockPanel.Dock="Top"
+                              DataContext="{Binding Features.Extensions.Added.InfoBars}" />
     <shell:ExternalChangesBanner DockPanel.Dock="Top" Visibility="{Binding ExternalChanges.HasChanges, Converter={StaticResource BooleanToVisibility}}" />
     <shell:RuntimeBanner DockPanel.Dock="Top" Visibility="{Binding Runtimes.IsVisible, Converter={StaticResource BooleanToVisibility}}" />
     <dock:DockingManager x:Name="DockManager" Margin="6,0,6,0" DocumentsSource="{Binding Documents}" LayoutItemContainerStyleSelector="{StaticResource DocumentStyles}" b:DockingBehavior.Shell="{Binding}"

@@ -12,6 +12,7 @@ using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
+using WpfStudio.Workspace.ExtensionAnalyzers;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace;
@@ -198,6 +199,32 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         }
     }
 
+    /// <inheritdoc/>
+    public Task SetExtensionAnalyzersAsync(ExtensionAnalyzersRequest request, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (_extensionAnalyzers.Has(request.Paths))
+            {
+                return Task.CompletedTask;
+            }
+
+            _extensionAnalyzers = new ExtensionAnalyzerSet(request.Paths);
+            if (_pages.Authored is not { } authored)
+            {
+                return Task.CompletedTask;
+            }
+
+            SetAuthoredSolution(_extensionAnalyzers.AddTo(authored));
+            SemanticsChanged();
+            _codeActions.Clear();
+        }
+
+        SemanticStateChanged?.Invoke(this, EventArgs.Empty);
+
+        return Task.CompletedTask;
+    }
+
     private async Task<WorkspaceSnapshot> PublishAsync(LoadWorkspaceRequest request, Acquired acquired, CancellationToken cancellationToken)
     {
         Microsoft.CodeAnalysis.Workspace? previous;
@@ -222,7 +249,14 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         lock (_gate)
         {
             _lifetime.IsModelOutOfDate = acquired.OutOfDate;
-            if (acquired.Solution is { } loaded) { SetAuthoredSolution(loaded); _projectDiagnostics.Restore(loaded, checkedProjects); SemanticRevision++; }
+            if (acquired.Solution is { } loaded)
+            {
+                // What is saved for the next start is the solution without them, because their extensions can be gone by then.
+                var published = _extensionAnalyzers.AddTo(loaded);
+                SetAuthoredSolution(published);
+                _projectDiagnostics.Restore(published, checkedProjects);
+                SemanticRevision++;
+            }
             else CurrentSolution = null;
             _documents.Clear(); _completions.Clear(); OpenCompletions = null; _codeLensCounts.Clear(); _codeActions.Clear(); _ownership.Owners.Clear();
         }

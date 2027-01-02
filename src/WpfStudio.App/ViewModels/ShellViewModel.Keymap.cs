@@ -9,20 +9,20 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private KeymapService? _keymap;
     private KeyboardShortcutsViewModel? _keyboardShortcuts;
     private string? _chordWaitStatus, _statusBeforeChord;
 
-    /// <summary>Made on first use, which is when the window loads; keymap.json is read then, off the UI thread.</summary>
-    public KeymapService Keymap => _keymap ??= CreateKeymap();
+    /// <summary>
+    /// The shortcuts of every command. keymap.json is read when the window loads, off the UI thread.
+    /// </summary>
+    public KeymapService Keymap { get; }
 
     /// <summary>Settings › Keyboard shortcuts. Made when the page is first shown.</summary>
     public KeyboardShortcutsViewModel KeyboardShortcuts => _keyboardShortcuts ??=
         new(Keymap, EditorShortcuts().Select(entry => (entry.Label, entry.Category, entry.Shortcut)), _dialogs.ConfirmAsync);
 
-    private KeymapService CreateKeymap()
+    private KeymapService ConnectKeymap(KeymapService keymap)
     {
-        var keymap = new KeymapService(new KeymapStore(DataFolder));
         keymap.StatusReported += status => Status = status;
         keymap.ChordStepped += ShowChordStep;
         return keymap;
@@ -52,7 +52,11 @@ public sealed partial class ShellViewModel
     /// </summary>
     private IEnumerable<PaletteEntry> WithKeymapShortcuts(IEnumerable<PaletteEntry> entries)
     {
-        if (_keymap is not { Map: { HasChanges: true } map }) return entries;
+        if (Keymap is not { Map: { HasChanges: true } map })
+        {
+            return entries;
+        }
+
         var byDefault = new Dictionary<Shortcut, string>();
         foreach (var id in map.Commands)
             foreach (var shortcut in map.Defaults(id)) byDefault.TryAdd(shortcut, id);

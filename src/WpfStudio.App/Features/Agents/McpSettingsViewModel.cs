@@ -62,7 +62,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     private readonly IDesktopService _desktop;
     private readonly IUiDispatcher _dispatcher;
     private bool _loading, _disposed;
-    private McpConfiguration? _listed;
+    private ToolListing? _listed;
 
     public McpSettingsViewModel(McpServerController controller, IClipboardService clipboard, IUserDialogService dialogs, IDesktopService desktop, IUiDispatcher dispatcher)
     {
@@ -244,14 +244,22 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public async Task ListToolsAsync()
     {
         var configuration = _controller.Configuration;
-        if (_disposed || _listed == configuration) return;
-        _listed = configuration;
+        var listing = new ToolListing(configuration, _controller.ToolsVersion);
+        if (_disposed || _listed == listing)
+        {
+            return;
+        }
+
+        _listed = listing;
         var providers = await Task.Run(() => _controller.Providers
             .Select(provider => ProviderItem(provider, configuration))
             .OrderBy(provider => provider.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToArray());
         // The permissions changed while these were listed: the listing that change started is the one to show.
-        if (!_disposed && _listed == configuration) Providers = providers;
+        if (!_disposed && _listed == listing)
+        {
+            Providers = providers;
+        }
     }
 
     private static McpProviderItem ProviderItem(IMcpToolProvider provider, McpConfiguration configuration)
@@ -262,6 +270,9 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
             .Select(tool => new McpToolItem(tool.Tool.Name, tool.Tool.Title ?? tool.Tool.Annotations?.Title ?? tool.Tool.Name, tool.Tool.Description ?? "", tool.Access, options.Allows(tool.Access)));
         return new(provider.Title, provider.Summary, [.. tools]);
     }
+
+    // What a list of tools depends on.
+    private sealed record ToolListing(McpConfiguration Configuration, int ToolsVersion);
 
     public void Dispose()
     {

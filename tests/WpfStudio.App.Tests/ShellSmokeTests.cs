@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,7 @@ using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using WpfStudio.App.Behaviors;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
@@ -22,6 +24,8 @@ using WpfStudio.Contracts;
 using WpfStudio.Core;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Wpf;
+using WpfStudio.Extensions;
+using WpfStudio.Extensions.Gallery;
 using WpfStudio.Database.Views;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.App.Features.Inspection;
@@ -95,6 +99,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         // Later registrations win: no real dialogs, and hosts built by this configuration rather than located next to the test.
         var dialogs = new TestDialogs();
         services.AddSingleton<IFileDialogService>(dialogs); services.AddSingleton<IUserDialogService>(dialogs);
+        services.AddSingleton<IGalleryCatalog>(provider => new GalleryCatalog(
+            new HttpClient(new OfflineGallery()),
+            provider.GetRequiredService<IOptions<ExtensionPaths>>()));
         // The conversations of the person who runs the tests are nobody's test data.
         services.AddSingleton<Core.Agents.History.IAgentHistory>(new Core.Agents.History.AgentHistory(Core.Agents.History.AgentHistoryFolders.Below(Path.Combine(data, "home"))));
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";

@@ -11,6 +11,10 @@ using AvalonDock.Core;
 using AvalonDock.Layout;
 using AvalonDock.Serializer.Xml;
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Extensions.Contributed;
+using WpfStudio.App.Features.Extensions.Messages;
+using WpfStudio.Extensibility.Contributions;
+using WpfStudio.Extensions.Translation;
 using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.WindowLayouts;
 using WpfStudio.App.Features.Workbench;
@@ -70,6 +74,7 @@ public static class DockingBehavior
             shell.LayoutResetRequested += Reset;
             shell.WindowLayouts.Attach(this);
             shell.Messenger.Register<Context, ThemeChangedMessage>(this, static (context, message) => context.ApplyTheme(message.Palette));
+            shell.Messenger.Register<Context, ClosePaneMessage>(this, static (context, message) => context.ClosePane(message.PaneId));
             if (manager.IsLoaded) Capture();
         }
         private void Loaded(object sender, RoutedEventArgs args) => Capture();
@@ -237,7 +242,11 @@ public static class DockingBehavior
                 return;
             }
             var tool = manager.Layout.Descendents().OfType<LayoutAnchorable>().Concat(manager.Layout.Hidden).FirstOrDefault(x => x.ContentId == id);
-            if (tool is null && staticContent.TryGetValue(id, out var content))
+            if (tool is null && PaneIds.IsOfExtension(id))
+            {
+                tool = AddExtensionPane(id);
+            }
+            else if (tool is null && staticContent.TryGetValue(id, out var content))
             {
                 tool = new LayoutAnchorable { ContentId = id, Content = content, Title = staticTitles[id], CanClose = false };
                 if (id is Workbenches.Designer or Workbenches.LiveInspection && manager.Layout.Descendents().OfType<LayoutAnchorable>()
@@ -251,6 +260,66 @@ public static class DockingBehavior
             if (tool.Parent is LayoutAnchorablePane home) heights.Give(home, id);
             tool.IsSelected = true; tool.IsActive = true;
         }
+
+        private LayoutAnchorable AddExtensionPane(string id)
+        {
+            var model = shell.Features.Extensions.Added.Panes.For(id, id);
+            var tool = new LayoutAnchorable { ContentId = id, CanClose = false };
+            FillExtensionPane(tool, model.Title);
+            // Beside WpfStudio's own pane on that side, as a tab. A new pane of its own would take a strip from all others.
+            var (neighbour, side) = model.Side switch
+            {
+                PaneSide.Left  => (Workbenches.Explorer, AnchorableShowStrategy.Left),
+                PaneSide.Right => (Workbenches.WpfTools, AnchorableShowStrategy.Right),
+                _              => (Workbenches.Output, AnchorableShowStrategy.Bottom)
+            };
+            if (FindPane(neighbour)?.Parent is LayoutAnchorablePane home)
+            {
+                home.Children.Add(tool);
+            }
+            else
+            {
+                tool.AddToLayout(manager, side | AnchorableShowStrategy.Most);
+            }
+
+            if (model.Side == PaneSide.Document)
+            {
+                tool.DockAsDocument();
+            }
+
+            return tool;
+        }
+
+        /// <summary>
+        /// Gives a pane of an extension its content and title. The extension may not be there yet, or not any more: the pane says so and keeps its place.
+        /// </summary>
+        private void FillExtensionPane(LayoutContent pane, string title)
+        {
+            var model = shell.Features.Extensions.Added.Panes.For(pane.ContentId, title);
+            if (!staticContent.TryGetValue(pane.ContentId, out var content))
+            {
+                content = new Controls.DeferredContent
+                {
+                    Content = model,
+                    DataContext = model,
+                    ContentTemplate = (DataTemplate)manager.FindResource(new DataTemplateKey(typeof(ExtensionPaneViewModel)))
+                };
+                staticContent[pane.ContentId] = content;
+                staticTitles[pane.ContentId] = title;
+            }
+
+            pane.Content = content;
+            BindingOperations.SetBinding(pane, LayoutContent.TitleProperty, new Binding(nameof(ExtensionPaneViewModel.Title)) { Source = model });
+        }
+
+        private void ClosePane(string id) => FindPane(id)?.Hide();
+
+        private LayoutAnchorable? FindPane(string id) => manager
+            .Layout
+            .Descendents()
+            .OfType<LayoutAnchorable>()
+            .FirstOrDefault(pane => pane.ContentId == id);
+
         // One pane of each group that ToggleToolPanes put away.
         private readonly List<LayoutAnchorable> putAway = [];
 
@@ -407,6 +476,11 @@ public static class DockingBehavior
                     if (id == Workbenches.Welcome && shell.HasDocuments) { args.Cancel = true; return; }
                     var tab = shell.OpenTabs.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
                     if (tab is not null) args.Content = tab;
+                    else if (PaneIds.IsOfExtension(id) && args.Model is LayoutContent pane)
+                    {
+                        FillExtensionPane(pane, pane.Title);
+                        args.Content = pane.Content;
+                    }
                     else if (id is not null && staticContent.TryGetValue(id, out var content)) args.Content = content;
                     else { args.Content = null!; args.Cancel = true; }
                 };

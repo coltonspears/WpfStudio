@@ -19,6 +19,7 @@ public sealed class UserSnippetLibrary : IDisposable
     private readonly Timer _debounce;
     private readonly List<FileSystemWatcher> _watchers = [];
     private IReadOnlyList<(string Path, bool Recursive)> _watched = [];
+    private IReadOnlyList<string> _extensionFolders = [];
     private HashSet<string> _reported = [];
     private CancellationTokenSource? _load;
     private int _generation;
@@ -38,6 +39,21 @@ public sealed class UserSnippetLibrary : IDisposable
     /// <summary>Whether a read has started; until then the folders are neither read nor watched.</summary>
     public bool IsStarted { get; private set; }
 
+    /// <summary>
+    /// Says where extensions have snippets. Yours come before them.
+    /// </summary>
+    /// <param name="folders">The folders, of every extension that runs.</param>
+    public void SetExtensionFolders(IReadOnlyList<string> folders)
+    {
+        if (_extensionFolders.SequenceEqual(folders))
+        {
+            return;
+        }
+
+        _extensionFolders = folders;
+        WorkspaceChanged();
+    }
+
     /// <summary>Starts the first read; later calls do nothing.</summary>
     public void EnsureStarted() { if (!IsStarted) _ = ReloadAsync(); }
 
@@ -55,7 +71,7 @@ public sealed class UserSnippetLibrary : IDisposable
         _load?.Cancel();
         var cancellation = _load = new CancellationTokenSource();
         var generation = ++_generation;
-        List<UserSnippetFolder> folders = [new(PersonalFolder, SnippetSource.Personal)];
+        List<UserSnippetFolder> folders = [new(PersonalFolder, SnippetSource.Personal), .. _extensionFolders.Select(folder => new UserSnippetFolder(folder, SnippetSource.Extension))];
         if (RepositoryFolder is { } repository) folders.Add(new(repository, SnippetSource.Repository));
         UserSnippetLoad load;
         try

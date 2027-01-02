@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Data;
 using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.Workbench;
+using WpfStudio.Extensions.Translation;
 
 namespace WpfStudio.App.Controls;
 
@@ -55,6 +56,8 @@ public sealed class ContentGlyphConverter : IValueConverter
         Workbenches.Designer => "Artboard",
         Workbenches.LiveInspection => "Eye",
         Workbenches.Welcome => "Window",
+        Workbenches.Extensions => "Plug",
+        _ when PaneIds.IsOfExtension(contentId) => "Plug",
         _ => ""
     };
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => KindFor(value as string);

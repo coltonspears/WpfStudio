@@ -9,7 +9,9 @@ namespace WpfStudio.Shell.Tests;
 internal sealed class FakeTheme : IThemeService
 {
     public Palette Palette { get; private set; } = Palette.Dark;
+    public IReadOnlyList<Palette> Offered { get; private set; } = [];
     public List<string> Applications { get; } = [];
+    public void Offer(IReadOnlyList<Palette> themes) => Offered = themes;
     public void Apply(string name) { Applications.Add(name); Palette = Palette.For(name); }
     public void Track(Window window) { }
 }

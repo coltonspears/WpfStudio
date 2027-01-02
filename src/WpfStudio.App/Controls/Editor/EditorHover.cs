@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media.Effects;
+using WpfStudio.App.Features.Extensions.Languages;
 
 namespace WpfStudio.App.Controls.Editor;
 
@@ -79,6 +80,18 @@ internal sealed class EditorHover
             {
                 if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version) return;
                 Show(parts = parts with { Xaml = hover.Text });
+            }
+            if (vm.CodeHelp is not null && await vm.CodeHelp.DescribeAsync(_owner.PlaceAt(offset), token) is { Count: > 0 } others)
+            {
+                if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version)
+                {
+                    return;
+                }
+
+                Show(parts with
+                {
+                    Others = others
+                });
             }
         }
         catch (OperationCanceledException) { }

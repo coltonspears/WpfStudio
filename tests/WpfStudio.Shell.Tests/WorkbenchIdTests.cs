@@ -55,7 +55,7 @@ public sealed class WorkbenchIdTests
 
     [Fact]
     public void OnlyPackagesGitDevOpsTheProfilersAndTheApiClientAreDocumentTabs() =>
-        Assert.Equal([Workbenches.Packages, Workbenches.Git, Workbenches.DevOps, Workbenches.Profiler, Workbenches.ApiClient, Workbenches.Performance], Workbenches.All.Where(id => Workbenches.IsDocument(id)));
+        Assert.Equal([Workbenches.Packages, Workbenches.Git, Workbenches.DevOps, Workbenches.Profiler, Workbenches.ApiClient, Workbenches.Performance, Workbenches.Extensions], Workbenches.All.Where(id => Workbenches.IsDocument(id)));
 
     [Theory]
     [InlineData("WPF", Workbenches.WpfTools)]

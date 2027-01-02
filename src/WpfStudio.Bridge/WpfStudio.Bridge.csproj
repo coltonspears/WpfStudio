@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Extensions for Visual Studio bring this library along, so it runs on the .NET Framework too and needs no other library. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>true</IsPackable>
+    <PackageId>WpfStudio.Bridge</PackageId>
+    <Description>Lets an extension for Visual Studio use more when it runs in WpfStudio: the XAML designer, previews, the running application, performance traces, tools for coding agents and line suggestions. In Visual Studio it does nothing.</Description>
+    <Authors>WpfStudio</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/coltonspears/WpfStudio</PackageProjectUrl>
+    <!-- The package holds the comments, which an author sees while typing. -->
+    <CopyDocumentationFileToOutputDirectory>true</CopyDocumentationFileToOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Host" />
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Tests" />
+  </ItemGroup>
+
+</Project>

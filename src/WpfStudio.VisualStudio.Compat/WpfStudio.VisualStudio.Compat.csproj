@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Our own types under the names that Visual Studio extensions ask for. SOURCES.md says where the names and numbers come from. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Microsoft.VisualStudio</RootNamespace>
+    <!-- The names, shapes and missing documentation are those of the types they stand in for, so the rules for our own code don't fit:
+         documentation (CS1591, CS1573), obsolete COM details (CS0618, SYSLIB), naming, visibility and design (CA1xxx), threads (VSTHRD),
+         nullability, which extensions don't see (CS86xx), and values that only an extension sets (CS0649). -->
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS0618;CS0649;CS0067;CS0108;CS0114;CA1000;CA1003;CA1008;CA1010;CA1016;CA1019;CA1027;CA1028;CA1030;CA1031;CA1032;CA1033;CA1034;CA1040;CA1041;CA1044;CA1045;CA1051;CA1052;CA1054;CA1055;CA1056;CA1062;CA1063;CA1064;CA1065;CA1067;CA1069;CA1070;CA1200;CA1401;CA1416;CA1507;CA1700;CA1707;CA1708;CA1710;CA1711;CA1712;CA1715;CA1716;CA1720;CA1721;CA1724;CA1725;CA1815;CA1816;CA1819;CA1822;CA2007;CA2211;CA2217;CA2225;CA2227;CA2231;VSTHRD001;VSTHRD002;VSTHRD003;VSTHRD010;VSTHRD100;VSTHRD102;VSTHRD103;VSTHRD104;VSTHRD108;VSTHRD110;VSTHRD200;WPF0001;WPF0060;WPF0061;SYSLIB1096</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Only" Version="18.7.23" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Microsoft.VisualStudio.Validation" Version="17.13.22" />
+    <PackageReference Include="System.ComponentModel.Composition" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WpfStudio.Extensions\WpfStudio.Extensions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Imaging\KnownImages.txt" LogicalName="KnownImages.txt" />
+  </ItemGroup>
+
+  <!-- Windows Forms is only used by full name: its type names clash with those of WPF and of the automation model. -->
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Host" />
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Tests" />
+    <InternalsVisibleTo Include="WpfStudio.Shell.Tests" />
+  </ItemGroup>
+
+</Project>

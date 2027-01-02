@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+  <Extern href="stdidcmd.h"/><Extern href="vsshlids.h"/>
+  <Commands package="guidPkg">
+    <Menus>
+      <Menu guid="guidSet" id="M1" priority="0x0101" type="Menu"><Parent guid="guidSet" id="G1"/><Strings><ButtonText>menu one</ButtonText><CommandName>cmd name</CommandName></Strings></Menu>
+      <Menu guid="guidSet" id="M2" priority="0x0102" type="MenuController"><Parent guid="guidSet" id="G1"/><CommandFlag>IconAndText</CommandFlag><Strings><ButtonText>menu two</ButtonText></Strings></Menu>
+      <Menu guid="guidSet" id="M3" priority="0x0103" type="Toolbar"><CommandFlag>DefaultDocked</CommandFlag><Strings><ButtonText>menu three</ButtonText></Strings></Menu>
+      <Menu guid="guidSet" id="M4" priority="0x0104" type="Context"><Strings><ButtonText>menu four</ButtonText></Strings></Menu>
+      <Menu guid="guidSet" id="M5" priority="0x0105" type="ToolWindowToolbar"><Strings><ButtonText>menu five</ButtonText></Strings></Menu>
+      <Menu guid="guidSet" id="M6" priority="0x0106" type="MenuControllerLatched"><Parent guid="guidSet" id="G1"/><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>TextChanges</CommandFlag><Strings><ButtonText>menu six</ButtonText></Strings></Menu>
+    </Menus>
+    <Groups>
+      <Group guid="guidSet" id="G1" priority="0x0601"><Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/></Group>
+      <Group guid="guidSet" id="G2" priority="0x0602"><Parent guid="guidSet" id="M1"/><GroupFlag>Dynamic</GroupFlag></Group>
+    </Groups>
+    <Buttons>
+      <Button guid="guidSet" id="B1" priority="0x0101" type="Button"><Parent guid="guidSet" id="G1"/><Icon guid="guidPics" id="pic1"/><Strings><ButtonText>&amp;Button one</ButtonText><ToolTipText>tip</ToolTipText><MenuText>menu text</MenuText><ToolbarText>bar text</ToolbarText><CommandName>command name</CommandName><CanonicalName>canon.name</CanonicalName><LocCanonicalName>loc.canon</LocCanonicalName></Strings></Button>
+      <Button guid="guidSet" id="B2" priority="0x0102" type="MenuButton"><Parent guid="guidSet" id="G1"/><CommandFlag>TextChanges</CommandFlag><Strings><ButtonText>Button two</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B3" priority="0x0103" type="SplitDropDown"><Parent guid="guidSet" id="G1"/><CommandFlag>CommandWellOnly</CommandFlag><Strings><ButtonText>Button three</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B4" priority="0x0104" type="Swatch"><Parent guid="guidSet" id="G2"/><CommandFlag>DynamicItemStart</CommandFlag><Strings><ButtonText>Button four</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B5" priority="0x0105" type="Button"><Parent guid="guidSet" id="G2"/><Icon guid="ImageCatalogGuid" id="Settings"/><CommandFlag>IconIsMoniker</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag><Strings><ButtonText>Button five</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B6" priority="0x0106" type="Button"><CommandFlag>AllowParams</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><Strings><ButtonText>Button six</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B7" priority="0x0107" type="Button"><Parent guid="guidSet" id="G2"/><CommandFlag>TextOnly</CommandFlag><Strings><ButtonText>Button seven</ButtonText></Strings></Button>
+      <Button guid="guidSet" id="B8" priority="0x0108" type="Button"><Parent guid="guidSet" id="G2"/><CommandFlag>Pict</CommandFlag><CommandFlag>DontCache</CommandFlag><Strings><ButtonText>Button eight</ButtonText></Strings></Button>
+    </Buttons>
+    <Combos>
+      <Combo guid="guidSet" id="C1" priority="0x0201" type="DropDownCombo" defaultWidth="130" idCommandList="C1L"><Parent guid="guidSet" id="G1"/><CommandFlag>IconAndText</CommandFlag><Strings><ButtonText>combo one</ButtonText><MenuText>combo menu</MenuText></Strings></Combo>
+      <Combo guid="guidSet" id="C2" priority="0x0202" type="DynamicCombo" defaultWidth="140" idCommandList="C2L"><Parent guid="guidSet" id="G1"/><Strings><ButtonText>combo two</ButtonText></Strings></Combo>
+    </Combos>
+    <Bitmaps><Bitmap guid="guidPics" href="strip.png" usedList="pic1, pic2"/></Bitmaps>
+  </Commands>
+  <CommandPlacements><CommandPlacement guid="guidSet" id="B6" priority="0x0301"><Parent guid="guidSet" id="G2"/></CommandPlacement><CommandPlacement guid="guidSet" id="M1" priority="0x0302"><Parent guid="guidSHLMainMenu" id="IDG_VS_CODEWIN_TEXTEDIT"/></CommandPlacement></CommandPlacements>
+  <VisibilityConstraints><VisibilityItem guid="guidSet" id="B6" context="solutionExists"/><VisibilityItem guid="guidSet" id="B5" context="solutionExists"/></VisibilityConstraints>
+  <KeyBindings><KeyBinding guid="guidSet" id="B1" editor="guidVSStd97" key1="K" mod1="Control Shift" key2="J"/><KeyBinding guid="guidSet" id="B2" editor="guidVSStd97" key1="VK_F5" mod1="Alt"/><KeyBinding guid="guidSet" id="B3" editor="guidVSStd97" key1="1" mod1="Control Alt"/><KeyBinding guid="guidSet" id="B5" editor="guidVSStd97" key1="VK_OEM_COMMA" mod1="Control"/></KeyBindings>
+  <UsedCommands><UsedCommand guid="guidVSStd97" id="cmdidCopy"/></UsedCommands>
+  <Symbols>
+    <GuidSymbol name="guidPkg" value="{11111111-2222-3333-4444-555555555555}"/>
+    <GuidSymbol name="guidSet" value="{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"><IDSymbol name="M1" value="0x1001"/><IDSymbol name="M2" value="0x1002"/><IDSymbol name="M3" value="0x1003"/><IDSymbol name="M4" value="0x1004"/><IDSymbol name="M5" value="0x1005"/><IDSymbol name="M6" value="0x1006"/><IDSymbol name="G1" value="0x1101"/><IDSymbol name="G2" value="0x1102"/><IDSymbol name="B1" value="0x0101"/><IDSymbol name="B2" value="0x0102"/><IDSymbol name="B3" value="0x0103"/><IDSymbol name="B4" value="0x0104"/><IDSymbol name="B5" value="0x0105"/><IDSymbol name="B6" value="0x0106"/><IDSymbol name="B7" value="0x0107"/><IDSymbol name="B8" value="0x0108"/><IDSymbol name="C1" value="0x0201"/><IDSymbol name="C1L" value="0x0211"/><IDSymbol name="C2" value="0x0202"/><IDSymbol name="C2L" value="0x0212"/></GuidSymbol>
+    <GuidSymbol name="guidPics" value="{cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee}"><IDSymbol name="pic1" value="1"/><IDSymbol name="pic2" value="2"/></GuidSymbol>
+    <GuidSymbol name="ImageCatalogGuid" value="{ae27a6b0-e345-4288-96df-5eaf394ee369}"><IDSymbol name="Settings" value="2712"/></GuidSymbol>
+    <GuidSymbol name="solutionExists" value="{f1536ef8-92ec-443c-9ed7-fdadf150da82}"/>
+  </Symbols>
+</CommandTable>

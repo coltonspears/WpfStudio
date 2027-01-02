@@ -65,6 +65,11 @@ public sealed class DebuggerRealSessionTests(ITestOutputHelper output)
             await model.LaunchAsync(new DebugLaunchConfiguration(Path.Combine(folder, "bin", "Debug", "net10.0", "Fixture.dll"), folder));
             await StoppedAtAsync(LineOf(Program, "LOOP"));
 
+            using (var debugged = Process.GetProcessById(model.DebuggedProcessId ?? 0))
+            {
+                Assert.Equal("dotnet", debugged.ProcessName, ignoreCase: true);
+            }
+
             // An opened value stays open, in the same row, and says when it has changed.
             await Until(() => model.Locals.Any(local => local.Name == "order"));
             var order = model.Locals.Single(local => local.Name == "order");

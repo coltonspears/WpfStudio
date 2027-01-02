@@ -1,0 +1,29 @@
+using System.Collections.Generic;
+using EnvDTE;
+using Microsoft.VisualStudio.TemplateWizard;
+
+namespace SampleTemplates
+{
+    public sealed class Wizard : IWizard
+    {
+        public static List<string> Calls { get; } = new List<string>();
+
+        public void BeforeOpeningFile(ProjectItem projectItem) { Calls.Add("open " + projectItem.Name); }
+
+        public void ProjectFinishedGenerating(Project project) { Calls.Add("project " + project.Name); }
+
+        public void ProjectItemFinishedGenerating(ProjectItem projectItem) { Calls.Add("item " + projectItem.Name); }
+
+        public void RunFinished() { Calls.Add("finished"); }
+
+        public void RunStarted(object automationObject, Dictionary<string, string> replacementsDictionary, WizardRunKind runKind, object[] customParams)
+        {
+            if (replacementsDictionary["$rootname$"] == "Cancel.cs") { throw new WizardCancelledException(); }
+
+            Calls.Add(runKind + " in " + ((DTE)automationObject).Solution.Projects.Count + " projects " + replacementsDictionary["$wizarddata$"].Contains("blue"));
+            replacementsDictionary["$colour$"] = "blue";
+        }
+
+        public bool ShouldAddProjectItem(string filePath) { return !filePath.EndsWith(".skipped.cs"); }
+    }
+}

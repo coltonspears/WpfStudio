@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed"
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels">
   <UserControl.Resources>
     <!-- Window caption buttons (Segoe Fluent Icons, falling back to MDL2 on Windows 10). -->
@@ -82,7 +83,7 @@
       <Image Source="{StaticResource AppMark}" Width="20" Height="20" Margin="14,0,8,0" VerticalAlignment="Center" ToolTip="WpfStudio"
              RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="WpfStudio" />
       <Menu x:Name="MainMenu" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-        <MenuItem Header="_File">
+        <MenuItem Header="_File" contributed:ContributedItems.Place="File">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
@@ -129,7 +130,7 @@
           <Separator />
           <MenuItem Header="Exit" Command="{x:Static SystemCommands.CloseWindowCommand}" InputGestureText="Alt+F4" />
         </MenuItem>
-        <MenuItem Header="_Edit">
+        <MenuItem Header="_Edit" contributed:ContributedItems.Place="Edit">
           <MenuItem Header="Undo" Command="ApplicationCommands.Undo" InputGestureText="Ctrl+Z" />
           <MenuItem Header="Redo" Command="ApplicationCommands.Redo" InputGestureText="Ctrl+Y" />
           <Separator />
@@ -201,7 +202,7 @@
           <MenuItem Header="Show bookmarks" Command="{Binding ShowBookmarksCommand}" InputGestureText="Ctrl+K, Ctrl+W" />
           <MenuItem Header="Clear all bookmarks" Command="{Binding ClearBookmarksCommand}" />
         </MenuItem>
-        <MenuItem Header="_View">
+        <MenuItem Header="_View" contributed:ContributedItems.Place="View">
           <MenuItem Header="Command palette…" c:Ui.Icon="Command" Command="{Binding CommandPaletteCommand}" InputGestureText="Ctrl+Shift+P" />
           <MenuItem Header="Go to file…" c:Ui.Icon="Search" Command="{Binding QuickOpenCommand}" InputGestureText="Ctrl+P" />
           <MenuItem Header="Recent files…" c:Ui.Icon="Clock" Command="{Binding ShowRecentFilesCommand}" InputGestureText="Ctrl+E" />
@@ -270,7 +271,7 @@
             <MenuItem Header="Reset to default layout" Command="{Binding ResetLayoutCommand}" />
           </MenuItem>
         </MenuItem>
-        <MenuItem Header="_Code">
+        <MenuItem Header="_Code" contributed:ContributedItems.Place="Code">
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
           <MenuItem Header="Go to type definition" Command="{Binding GoToTypeDefinitionCommand}" ToolTip="The type of the variable or member at the caret; of a list or a task, what is in it" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
@@ -369,7 +370,7 @@
           <MenuItem Header="Preview variants…" c:Ui.Icon="Grid" Command="{Binding OpenPreviewVariantsCommand}" ToolTip="See the active view in several cultures, themes, sizes and scales side by side" xmlns:pv="clr-namespace:WpfStudio.App.Features.PreviewVariants" pv:PreviewVariantsOverlayHost.Model="{Binding PreviewVariants}" />
           <MenuItem Header="Compare all view snapshots…" c:Ui.Icon="Diff" Command="{Binding CompareAllViewSnapshotsCommand}" />
         </MenuItem>
-        <MenuItem Header="_Build">
+        <MenuItem Header="_Build" contributed:ContributedItems.Place="Build">
           <MenuItem Header="Build solution" c:Ui.Icon="Build" Command="{Binding BuildCommand}" InputGestureText="Ctrl+Shift+B" />
           <MenuItem Header="Rebuild solution" Command="{Binding RebuildCommand}" />
           <MenuItem Header="Clean solution" Command="{Binding CleanCommand}" />
@@ -408,7 +409,7 @@
           <MenuItem Header="Project properties…" c:Ui.Icon="Settings" Command="{Binding OpenProjectPropertiesCommand}" ToolTip="Settings and launch profiles of the active document's project, or the startup project" />
           <MenuItem Header="Publish…" c:Ui.Icon="Export" Command="{Binding OpenPublishCommand}" ToolTip="Publish a project to a folder with dotnet publish, with or without a publish profile" />
         </MenuItem>
-        <MenuItem Header="_Debug">
+        <MenuItem Header="_Debug" contributed:ContributedItems.Place="Debug">
           <MenuItem Header="Start / continue" c:Ui.Icon="Play" Command="{Binding DebugCommand}" InputGestureText="F5" />
           <MenuItem Header="Run without debugging" c:Ui.Icon="PlayOutline" Command="{Binding RunCommand}" InputGestureText="Ctrl+F5" />
           <MenuItem Header="Run with Hot Reload" c:Ui.Icon="Refresh" Command="{Binding RunWithHotReloadCommand}" InputGestureText="Alt+F10" ToolTip="Run under dotnet watch: saved C# edits apply to the running app, XAML edits need a restart. Stop (Shift+F5) ends it." />
@@ -447,7 +448,7 @@
           <MenuItem Header="Just My Code" IsCheckable="True" IsChecked="{Binding Debugger.JustMyCode}" ToolTip="Stop and step in your solution's code only, not in framework or package code. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
           <MenuItem Header="Step over properties and operators" IsCheckable="True" IsChecked="{Binding Debugger.StepFiltering}" ToolTip="Step over property getters and operators instead of into them. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
         </MenuItem>
-        <MenuItem Header="_Tools">
+        <MenuItem Header="_Tools" contributed:ContributedItems.Place="Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />
           <MenuItem xmlns:ef="clr-namespace:WpfStudio.App.Features.EfMigrations" Header="EF Core migrations…" c:Ui.Icon="Database" Command="{Binding OpenEfMigrationsCommand}" ef:EfMigrationsOverlayHost.Model="{Binding EfMigrations}" ToolTip="List, add, remove and apply Entity Framework Core migrations, and script them, through the dotnet ef tool" />
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
@@ -517,7 +518,15 @@
           <MenuItem Header="Import settings…" Command="{Binding ImportSettingsCommand}" ToolTip="Take over the settings that another computer or colleague exported" />
           <MenuItem Header="Export settings…" Command="{Binding ExportSettingsCommand}" ToolTip="Write your settings to a file, for another computer or a colleague" />
         </MenuItem>
-        <MenuItem Header="_Window">
+        <MenuItem contributed:ContributedItems.Place="Extensions"
+                  Header="E_xtensions">
+          <MenuItem c:Ui.Icon="Plug"
+                    Header="Manage extensions…"
+                    Command="{Binding ShowToolCommand}"
+                    CommandParameter="Extensions"
+                    ToolTip="Browse, install and turn off Visual Studio extensions" />
+        </MenuItem>
+        <MenuItem Header="_Window" contributed:ContributedItems.Place="Window">
           <MenuItem Header="Close all tabs" c:Ui.Icon="Close" Command="{Binding CloseAllDocumentsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Close other tabs" Command="{Binding CloseOtherDocumentsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Close saved tabs" Command="{Binding CloseSavedDocumentsCommand}" IsEnabled="{Binding HasDocuments}" ToolTip="Close every tab without unsaved edits" />
@@ -537,7 +546,7 @@
           <MenuItem Header="Save current layout" c:Ui.Icon="Sidebar" Command="{Binding SaveLayoutCommand}" />
           <MenuItem Header="Reset to default layout" Command="{Binding ResetLayoutCommand}" />
         </MenuItem>
-        <MenuItem Header="_Help">
+        <MenuItem Header="_Help" contributed:ContributedItems.Place="Help">
           <MenuItem Header="All commands and shortcuts…" c:Ui.Icon="Keyboard" Command="{Binding ShowShortcutsCommand}" />
           <MenuItem Header="What's new" c:Ui.Icon="Bulb" Command="{Binding ShowWhatsNewCommand}" />
           <MenuItem Header="Check for updates…" c:Ui.Icon="Refresh" Command="{Binding CheckForUpdatesCommand}" ToolTip="Install the newest WpfStudio release from GitHub and restart" />
@@ -579,7 +588,7 @@
           <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="c:Ui.Icon" Value="Sun" />
             <Style.Triggers>
-              <DataTrigger Binding="{Binding IsLightTheme}" Value="True"><Setter Property="c:Ui.Icon" Value="Moon" /></DataTrigger>
+              <DataTrigger Binding="{Binding Features.Extensions.Added.Themes.IsLight}" Value="True"><Setter Property="c:Ui.Icon" Value="Moon" /></DataTrigger>
             </Style.Triggers>
           </Style>
         </Button.Style>

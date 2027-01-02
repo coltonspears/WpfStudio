@@ -3,6 +3,8 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
+using WpfStudio.App.Features.Extensions.Languages;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -17,9 +19,19 @@ public sealed partial class ShellViewModel
 
     [RelayCommand] private Task GoToDefinitionAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument is not { } document) return;
+        if (ActiveDocument is not { } document || document.RunsInExtension(CodeCommand.GoToDefinition))
+        {
+            return;
+        }
+
         if (document.IsXaml) { await GoToXamlDefinitionAsync(document); return; }
-        if (!document.IsCSharp) { Status = "Go to definition works in C# and XAML files"; return; }
+        if (!document.IsCSharp)
+        {
+            await OfferedCode.GoToDefinitionAsync(document);
+
+            return;
+        }
+
         if (!_workspace.IsConnected) { await GoToNamedTypeAsync(document, WhyNoWorker("Definitions are unavailable while the language worker is disconnected.")); return; }
         if (IsDecompiledSource(document)) { await GoToDecompiledAsync(document, document.State.CaretOffset, null); return; }
         var state = document.State;

@@ -113,6 +113,13 @@ public sealed partial class ShellViewModel : ICompareHost
         await OpenComparisonAsync(CompareSide.File(first), CompareSide.File(second));
     });
 
+    /// <summary>
+    /// Compares two files.
+    /// </summary>
+    /// <param name="left">The file on the left.</param>
+    /// <param name="right">The file on the right.</param>
+    public Task CompareAsync(string left, string right) => OpenComparisonAsync(CompareSide.File(left), CompareSide.File(right));
+
     private async Task PickTwoFilesAndCompareAsync()
     {
         var start = ActiveDocument is { } active ? Path.GetDirectoryName(active.State.Path) : WorkspaceRoot is { Length: > 0 } root ? root : null;

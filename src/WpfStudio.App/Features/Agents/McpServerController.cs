@@ -24,6 +24,17 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
     /// <summary>The bearer token clients send. Empty until <see cref="InitializeAsync"/> has run.</summary>
     public string Token { get; private set; } = "";
     public bool IsRunning => _server is not null;
+
+    /// <summary>
+    /// Whether the application is closing, after which nothing can be changed any more.
+    /// </summary>
+    public bool IsDisposed => _disposed;
+
+    /// <summary>
+    /// Goes up each time the providers have other tools than before.
+    /// </summary>
+    public int ToolsVersion { get; private set; }
+
     /// <summary>Why the server is not running although it is enabled, in words for the settings page.</summary>
     public string? Error { get; private set; }
     /// <summary>The saved token could not be unlocked, so a new one was made: every client has to be given it.</summary>
@@ -63,6 +74,19 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
         await SaveAsync(token);
         await RestartAsync(token);
     }, token);
+
+    /// <summary>
+    /// Takes over the tools that the providers have now. Clients that are connected have to connect again.
+    /// </summary>
+    /// <param name="cancellationToken">Stops waiting for another change.</param>
+    public Task ReloadToolsAsync(CancellationToken cancellationToken = default) => ChangeAsync(
+        () =>
+        {
+            ToolsVersion++;
+
+            return IsRunning ? RestartAsync(cancellationToken) : Task.CompletedTask;
+        },
+        cancellationToken);
 
     /// <summary>Replaces the token. Clients configured with the old one are refused from then on.</summary>
     public Task RegenerateTokenAsync(CancellationToken token = default) => ChangeAsync(async () =>

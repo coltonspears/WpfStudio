@@ -28,6 +28,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private IWorkerDiagnosticsRpc? _diagnostics;
     private string _lifecycleHolder = "";
     private LoadWorkspaceRequest? _lastLoad;
+    private ExtensionAnalyzersRequest _extensionAnalyzers = new([]);
     private volatile bool _disposed;
     // Completes once the worker's model is ready to be asked. Each load and refresh puts its own here, so a request can tell that the model was replaced under it.
     private volatile Task _modelReady = Task.CompletedTask;
@@ -141,6 +142,24 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         await ReplayBuffersAsync(token).ConfigureAwait(false);
         return snapshot;
     }, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task SetExtensionAnalyzersAsync(ExtensionAnalyzersRequest request, CancellationToken cancellationToken = default)
+    {
+        await EnterLifecycleAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _extensionAnalyzers = request;
+            if (IsWorkerRunning)
+            {
+                await Proxy.SetExtensionAnalyzersAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
 
     /// <summary>Stops the language worker and forgets the loaded workspace, as when its solution is closed.</summary>
     public async Task UnloadAsync(CancellationToken cancellationToken = default)
@@ -679,6 +698,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                     ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
             };
             _rpc.StartListening();
+            if (_extensionAnalyzers.Paths.Count > 0)
+            {
+                await _proxy.SetExtensionAnalyzersAsync(_extensionAnalyzers, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception exception)
         {

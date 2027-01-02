@@ -1,0 +1,10 @@
+namespace Microsoft.VisualStudio.Shell.Interop;
+
+/// <summary>
+/// Where a property of a project is kept.
+/// </summary>
+public enum _PersistStorageType
+{
+    PST_PROJECT_FILE = 1,
+    PST_USER_FILE = 2
+}

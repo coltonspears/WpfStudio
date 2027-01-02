@@ -5,11 +5,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.Search;
+using WpfStudio.App.Controls.Editor.Grammars;
 using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Controls.Editor.Documentation;
 using WpfStudio.App.ViewModels;
@@ -17,6 +17,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Git;
+using WpfStudio.Extensibility.Languages;
 
 [assembly: InternalsVisibleTo("WpfStudio.Shell.Tests")]
 [assembly: InternalsVisibleTo("WpfStudio.App.Tests")]
@@ -24,7 +25,7 @@ using WpfStudio.Core.Git;
 namespace WpfStudio.App.Controls;
 
 /// <summary>Presentation adapter for AvalonEdit: keeps the buffer, caret and decorations in step with the view model and hosts the editor's collaborators.</summary>
-public sealed partial class EditorSurface : TextEditor
+public sealed partial class EditorSurface : CodeEditor
 {
     private static readonly ConditionalWeakTable<DocumentState, TextDocument> Buffers = new();
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(nameof(ViewModel), typeof(EditorViewModel), typeof(EditorSurface), new PropertyMetadata(null, Changed));
@@ -45,6 +46,7 @@ public sealed partial class EditorSurface : TextEditor
     private readonly EditorSignatureHelp _signature;
     private readonly SearchPanel _search;
     private readonly EditorLineSuggestion _lineSuggestion;
+    private readonly EditorGuests _guests;
     private TextDocument? _trackedDocument;
     private Window? _window;
     public EditorSurface()
@@ -86,6 +88,7 @@ public sealed partial class EditorSurface : TextEditor
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
         _ = new LinkedTags(this);
         _documentation = new EditorDocumentation(this);
+        _guests = new EditorGuests(this);
         TextChanged += OnEditorTextChanged;
         TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;
@@ -110,6 +113,7 @@ public sealed partial class EditorSurface : TextEditor
         {
             ObservePreferences(true);
             Attach();
+            _guests.Show(ViewModel);
             // An owned popup stays above other applications unless it is closed with its window.
             AttachWindow();
         };
@@ -145,12 +149,30 @@ public sealed partial class EditorSurface : TextEditor
     internal LineChangeCard CreateChangeCard(LineChange change) => _annotations.CreateChangeCard(change);
     internal bool IsHistoryPopupOpen => _annotations.IsHistoryOpen;
     internal EditorSignatureHelp SignatureHelp => _signature;
+
+    /// <summary>
+    /// The list of what could be typed.
+    /// </summary>
+    internal EditorCompletion Completion => _completion;
+
+    /// <summary>
+    /// The parts that can be folded.
+    /// </summary>
+    internal EditorFolding Folding => _folding;
     internal SearchPanel FindPanel => _search;
     internal void CloseAnnotationPopups() => _annotations.ClosePopups();
+
+    /// <summary>
+    /// An extension would say something else about the declarations.
+    /// </summary>
+    internal void OnLensesOffered() => _annotations.AskExtensions();
+
     private static void Changed(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
         var surface = (EditorSurface)owner;
         surface.Attach();
+        // One that isn't on the screen yet has no panel around it.
+        surface._guests.Show(surface.IsLoaded ? surface.ViewModel : null);
         if (surface.IsLoaded) surface.ObservePreferences(true);
     }
     private void Attach()
@@ -163,7 +185,10 @@ public sealed partial class EditorSurface : TextEditor
         SyntaxHighlighting = SyntaxHighlightingSelector.For(ViewModel.State.Path);
         IsReadOnly = ViewModel.IsReadOnly;
         ViewModel.State.PropertyChanged += StateChanged; ViewModel.PropertyChanged += ModelChanged;
-        ViewModel.NavigationRequested += Navigate; ViewModel.Diagnostics.CollectionChanged += DiagnosticsChanged; ViewModel.BreakpointLines.CollectionChanged += BreakpointsChanged;
+        ViewModel.NavigationRequested += Navigate;
+        ViewModel.Diagnostics.CollectionChanged += DiagnosticsChanged;
+        ViewModel.OfferedDiagnostics.CollectionChanged += DiagnosticsChanged;
+        ViewModel.BreakpointLines.CollectionChanged += BreakpointsChanged;
         ViewModel.SelectionRequested += RestoreSelection;
         ViewModel.BreakpointMarkers.CollectionChanged += BreakpointsChanged;
         ViewModel.SnippetRequested += InsertRequestedSnippet;
@@ -182,7 +207,7 @@ public sealed partial class EditorSurface : TextEditor
         _documentation.ApplyPreferences();
         Brackets.Update();
         Spelling.Update();
-        Problems.Set(ViewModel.Diagnostics);
+        Problems.Set(ViewModel.AllDiagnostics);
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         Uses.Reset();
         _guides.Refresh();
@@ -202,7 +227,10 @@ public sealed partial class EditorSurface : TextEditor
         if (_attached != null)
         {
             _attached.State.PropertyChanged -= StateChanged; _attached.PropertyChanged -= ModelChanged;
-            _attached.NavigationRequested -= Navigate; _attached.Diagnostics.CollectionChanged -= DiagnosticsChanged; _attached.BreakpointLines.CollectionChanged -= BreakpointsChanged;
+            _attached.NavigationRequested -= Navigate;
+            _attached.Diagnostics.CollectionChanged -= DiagnosticsChanged;
+            _attached.OfferedDiagnostics.CollectionChanged -= DiagnosticsChanged;
+            _attached.BreakpointLines.CollectionChanged -= BreakpointsChanged;
             _attached.SelectionRequested -= RestoreSelection;
             _attached.BreakpointMarkers.CollectionChanged -= BreakpointsChanged;
             _attached.SnippetRequested -= InsertRequestedSnippet;
@@ -247,7 +275,11 @@ public sealed partial class EditorSurface : TextEditor
     private void DiagnosticsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         _hover.Cancel();
-        if (_attached is { } vm) Problems.Set(vm.Diagnostics);
+        if (_attached is { } vm)
+        {
+            Problems.Set(vm.AllDiagnostics);
+        }
+
         TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
         TextArea.TextView.InvalidateLayer(KnownLayer.Background);
         RaiseMarkersChanged();
@@ -260,7 +292,7 @@ public sealed partial class EditorSurface : TextEditor
     [
         .. EditorMarks.Changes(vm.LineChanges, Document.LineCount, line => Document.GetLineByNumber(line).Offset),
         .. _guides.Occurrences().Select(offset => EditorMarks.Occurrence(Document.GetLineByOffset(offset), offset, Document)),
-        .. EditorMarks.Problems(vm.Diagnostics, Document.TextLength, offset => Document.GetLineByOffset(offset).LineNumber),
+        .. EditorMarks.Problems(vm.AllDiagnostics, Document.TextLength, offset => Document.GetLineByOffset(offset).LineNumber),
         .. EditorMarks.Bookmarks(vm.BookmarkLines, Document),
     ];
     private void BreakpointsChanged(object? sender, NotifyCollectionChangedEventArgs args) => _margin.InvalidateVisual();
@@ -320,17 +352,26 @@ public sealed partial class EditorSurface : TextEditor
         if (HandleEditingKey(e)) { e.Handled = true; return; }
         // While signature help shows several overloads, Up and Down step through them, as long as no completion list wants the keys.
         if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.None && !_completion.IsWindowOpen && _signature.Cycle(e.Key == Key.Up ? -1 : 1)) { e.Handled = true; return; }
-        if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; _signature.Trigger(); return; }
+        if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            if (!Asks(CodeCommand.ShowParameters))
+            {
+                _signature.Trigger();
+            }
+
+            return;
+        }
         if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && (TryExpandSnippet() || (!_completion.IsWindowOpen && _lineSuggestion.TryAccept()))) e.Handled = true;
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _completion.Show(); }
         else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml || Spelling.At(CaretOffset) is not null))
         {
             e.Handled = true; ShowQuickActionsAsync(actions).Forget(actions.ReportFault);
         }
-        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ContextMenu != null)
+        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } other)
         {
-            if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault);
-            ContextMenu.PlacementTarget = this; ContextMenu.IsOpen = true; e.Handled = true;
+            e.Handled = true;
+            ShowActionsOrMenuAsync(other).Forget(other.ReportFault);
         }
         else if (e.Key == Key.Escape) { _completion.CloseWindow(); _hover.Cancel(); _lineSuggestion.Cancel(); _signature.Close(); }
     }

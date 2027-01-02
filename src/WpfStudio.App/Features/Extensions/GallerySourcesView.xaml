@@ -1,0 +1,67 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.GallerySourcesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:gallery="clr-namespace:WpfStudio.Extensions.Gallery;assembly=WpfStudio.Extensions"
+             b:WhenShown.Command="{Binding RefreshCommand}">
+    <StackPanel Margin="0,8,0,0">
+        <TextBlock MaxWidth="720"
+                   HorizontalAlignment="Left"
+                   Foreground="{DynamicResource MutedBrush}"
+                   Text="WpfStudio looks in the Open VSIX Gallery, where publishers put their Visual Studio extensions themselves. You can add private galleries too: any Atom feed in the form that Visual Studio reads."
+                   TextWrapping="Wrap" />
+
+        <!-- Galleries the user added -->
+        <ItemsControl Margin="0,10,0,0"
+                      Focusable="False"
+                      ItemsSource="{Binding Items}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type gallery:GallerySource}">
+                    <DockPanel Margin="0,2">
+                        <Button Margin="8,0,0,0"
+                                DockPanel.Dock="Right"
+                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}"
+                                Content="Remove" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding Name}" />
+                        <TextBlock Margin="10,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   Text="{Binding Address}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- A new one -->
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Grid.Column="0"
+                     c:Ui.Placeholder="Name"
+                     AutomationProperties.Name="Name of the gallery"
+                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox Grid.Column="1"
+                     Margin="8,0"
+                     c:Ui.Placeholder="https://example.org/feed.xml"
+                     AutomationProperties.Name="Address of the gallery's feed"
+                     Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Grid.Column="2"
+                    c:Ui.Icon="Plus"
+                    Command="{Binding AddCommand}"
+                    Content="Add" />
+        </Grid>
+        <TextBlock Margin="0,6,0,0"
+                   Foreground="{DynamicResource DangerBrush}"
+                   Text="{Binding Problem}"
+                   TextWrapping="Wrap"
+                   Visibility="{Binding Problem, Converter={StaticResource Presence}}" />
+    </StackPanel>
+</UserControl>

@@ -16,6 +16,8 @@ The **Performance profiler** records a running .NET application, on modern .NET 
 
 **Agents can also see what a change affects and where the code is weak.** An agent can list the tests your changes can affect, as Run affected tests works them out, and run them when Build and test is allowed; read a type's hierarchy and a member's callers; measure code as the Code metrics view does, with hotspots from Git history; read the newest build timing report, the project graph with each project's references, and a project's settings as the Project properties form shows them. With Control it can apply a fix to every place a diagnostic is reported, through the same change review. Launch profiles are listed by name only, and credentials in settings (in addresses, connection strings or command-line options) are left out.
 
+**Visual Studio extensions run in WpfStudio.** Browse the Open VSIX Gallery or install a `.vsix` file with **Extensions > Manage extensions…**, and see what will work before anything of it runs. Extensions can also be written for WpfStudio itself, with access to the XAML designer, previews, the running application and coding agents. This is new, and few real extensions have been tried. See [extensions](docs/extensions.md).
+
 See the [XAML feature tour](docs/xaml-feature-tour.md) for screenshots of diagnostics, preview scenarios, live binding inspection, layout, appearance, and reviewed source edits.
 
 The current XAML milestone includes the implemented authoring, preview, and inspection workflows below. [Validation results](VALIDATION.md) record the tested scope; the [remaining designer roadmap](docs/xaml-devtools-design.md#full-goal-acceptance-ledger) tracks future work, including broader XAML language coverage, reparenting and toolbox composition.
@@ -545,6 +547,10 @@ Settings, layouts, recovery data, and SQL connection profiles live under `%LOCAL
 | `WpfStudio.Profiling` / `ProfilingHost` | Heap analysis (ClrMD) and performance traces (EventPipe recording, TraceEvent reading, call trees, timelines, findings) in an isolated worker. The library has no WPF |
 | `WpfStudio.Mcp` | The MCP server for coding agents: loopback Streamable HTTP on Kestrel, the access checks, and the tracing, memory and workspace tools |
 | `WpfStudio.Api` | The API client's engine: requests, variables, proxies, OpenAPI and Postman import, collection storage, and C# model generation. It has no WPF, so its tests run on any platform |
+| `WpfStudio.Extensions` / `Extensions.Host` | Extensions: the first reads, compares and installs packages without running them, the second runs them |
+| `WpfStudio.Extensibility` / `WpfStudio.Bridge` | What extensions for WpfStudio are written against, and what a Visual Studio extension can use to do more here. Both are packed as NuGet packages |
+| `WpfStudio.VisualStudio.Compat` / `VisualStudio.Editor` | WpfStudio's own types under the names that Visual Studio extensions ask for. None of Microsoft's SDK assemblies are used |
+| `WpfStudio.LanguageServers` | The language-server client and the TextMate grammar engine |
 
 This implementation targets SDK-style managed Windows x64 development. For .NET Framework projects it builds, runs without debugging, previews XAML and lists references. Debugging .NET Framework applications, testing legacy test projects, changing `packages.config` packages, native/mixed debugging, general visual composition and reparenting, inspection of already-running uninstrumented applications, full compiled-design fidelity, Hot Reload, and database administration remain outside the implemented scope. Preview runs a .NET Framework project on .NET Framework, in the bitness it builds for, and every other project on .NET 10, so .NET 8 and 9 projects do not get their own runtime's fidelity. Opt-in running-app inspection uses a .NET 8 agent in .NET 8–10 WPF targets. Package management, common Git workflows, and Azure DevOps and GitHub pull requests, work items and pipelines have dedicated panes; advanced Git operations, private-feed interactive authentication, and DevOps administration (repository settings, branch policies, pipeline editing, boards and backlogs) use the terminal or the web. Dynamic resources, runtime-created DataContexts, and application-specific markup extensions can prevent static XAML analysis from reaching a definite answer. C# rename cannot safely rewrite arbitrary string-based XAML bindings; review its warnings and preview. Quick actions come from Roslyn's built-in providers; actions that need an options dialog (such as change signature) and fix-all are not offered yet. Generate constructor, Equals and GetHashCode and overrides, extract interface and pull members up are WpfStudio's own, with their choices asked in a form.
 
@@ -557,3 +563,7 @@ The running IDE measures itself: how long the UI thread keeps a key press waitin
 The portable package includes `samples/CounterApp/CounterApp.csproj` for a small WPF/MVVM editing and debugging walkthrough. Open that project, build, set a breakpoint in `CounterViewModel.cs`, and press F5.
 
 See [validation results and remaining manual checks](VALIDATION.md) and [third-party notices](THIRD-PARTY-NOTICES.md). `tools/Smoke-Portable.ps1` verifies the real published executable with an isolated settings directory; `WPFSTUDIO_DATA_DIRECTORY` can override the default profile for test runs.
+
+## License
+
+WpfStudio is under the [MIT license](LICENSE). The components it contains keep their own; see [third-party components](THIRD-PARTY-NOTICES.md).

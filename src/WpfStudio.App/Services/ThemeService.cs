@@ -9,6 +9,18 @@ namespace WpfStudio.App.Services;
 public interface IThemeService
 {
     Palette Palette { get; }
+
+    /// <summary>
+    /// The themes of extensions, beside the built-in ones.
+    /// </summary>
+    IReadOnlyList<Palette> Offered { get; }
+
+    /// <summary>
+    /// Says which themes extensions have. One that was asked for before it was known is applied now. A <see cref="ThemesOfferedMessage"/> follows.
+    /// </summary>
+    /// <param name="themes">All of them.</param>
+    void Offer(IReadOnlyList<Palette> themes);
+
     void Apply(string name);
     /// <summary>Colours a window's frame with the current palette once it has a handle.</summary>
     void Track(Window window);
@@ -18,10 +30,26 @@ public interface IThemeService
 public sealed class ThemeService(IMessenger messenger) : IThemeService
 {
     private bool _syntaxConfigured;
+    private string _wanted = Palette.Dark.Name;
     /// <summary>What the last <see cref="Apply"/> put into the application's resources.</summary>
     private ResourceDictionary? _colors;
 
     public Palette Palette { get; private set; } = Palette.Dark;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<Palette> Offered { get; private set; } = [];
+
+    /// <inheritdoc/>
+    public void Offer(IReadOnlyList<Palette> themes)
+    {
+        Offered = themes;
+        if (Find(_wanted) != Palette)
+        {
+            Apply(_wanted);
+        }
+
+        messenger.Send(new ThemesOfferedMessage());
+    }
 
     public void Track(Window window)
     {
@@ -31,7 +59,8 @@ public sealed class ThemeService(IMessenger messenger) : IThemeService
 
     public void Apply(string name)
     {
-        Palette = Palette.For(name);
+        _wanted = name;
+        Palette = Find(name);
         // The Application belongs to the thread that created it, WpfStudio's UI thread, and its resources and windows can only be
         // reached there. From any other thread (in tests, where another class created the process's one Application) the palette
         // is posted to that thread rather than waited for, which could deadlock (A9).
@@ -42,6 +71,9 @@ public sealed class ThemeService(IMessenger messenger) : IThemeService
         }
         messenger.Send(new ThemeChangedMessage(Palette));
     }
+
+    private Palette Find(string name) =>
+        Offered.FirstOrDefault(theme => theme.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Palette.For(name);
 
     private void ApplyResources(Application app)
     {

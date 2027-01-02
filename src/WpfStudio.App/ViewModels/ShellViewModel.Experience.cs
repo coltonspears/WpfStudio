@@ -27,12 +27,21 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Theme
     public bool IsLightTheme => ThemeName.Equals("Light", IgnoreCase);
-    public bool IsDarkTheme => !IsLightTheme;
+
+    /// <summary>
+    /// Whether WpfStudio's own dark theme is on. With a theme of an extension neither this nor <see cref="IsLightTheme"/> is true.
+    /// </summary>
+    public bool IsDarkTheme => ThemeName.Equals("Dark", IgnoreCase);
     partial void OnThemeNameChanged(string value) => Theme.Apply(value);
     [RelayCommand]
     private void SetTheme(string? name)
     {
-        if (name is not ("Dark" or "Light") || name.Equals(ThemeName, IgnoreCase)) return;
+        var isKnown = name is "Dark" or "Light" || Theme.Offered.Any(theme => theme.Name.Equals(name, IgnoreCase));
+        if (!isKnown || name is null || name.Equals(ThemeName, IgnoreCase))
+        {
+            return;
+        }
+
         ThemeName = name;
     }
 
@@ -357,10 +366,21 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Expand all regions", ExpandAllCommand, icon: "Expand");
         yield return Command("View", "Dark theme", SetThemeCommand, "Dark", icon: "Moon");
         yield return Command("View", "Light theme", SetThemeCommand, "Light", icon: "Sun");
+        foreach (var theme in Theme.Offered)
+        {
+            yield return Command("View", $"Theme: {theme.Name}", SetThemeCommand, theme.Name, icon: theme.IsLight ? "Sun" : "Moon", detail: "A color theme of an extension");
+        }
+
         yield return Command("View", "Save window layout", SaveLayoutCommand, icon: "Sidebar");
         foreach (var entry in WindowLayoutCommands()) yield return entry;
         yield return Command("View", "Reset window layout", ResetLayoutCommand, icon: "Sidebar");
         yield return Command("Tools", "NuGet packages", OpenPackagesCommand, icon: "Package", detail: "Search, install, update, remove");
+        yield return Command("Tools", "Extensions", ShowToolCommand, Workbenches.Extensions, icon: "Plug", detail: "Visual Studio extensions: browse, install, turn off");
+        foreach (var entry in Features.Extensions.Added.Commands.PaletteEntries())
+        {
+            yield return entry;
+        }
+
         yield return Command("Tools", "Project dependencies", OpenProjectDependenciesCommand, icon: "Nodes", detail: "What each project references, why, and what appears unused");
         yield return Command("Tools", "EF Core migrations", OpenEfMigrationsCommand, icon: "Database", detail: "List, add, remove, apply and script migrations through dotnet ef");
         if (Features.Git is { HasRemote: true } git)

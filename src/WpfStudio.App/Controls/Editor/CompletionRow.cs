@@ -23,10 +23,10 @@ internal abstract class CompletionRow(FrameworkElement resources, string label, 
     public string Label => label;
     public string? Origin => origin;
     public virtual Visibility StarVisibility => Visibility.Collapsed;
-    public string KindGlyph => GlyphFor(_kind.Name);
+    public virtual string KindGlyph => GlyphFor(_kind.Name);
     public Brush? KindBrush => resources.TryFindResource(_kind.Brush) as Brush;
 
-    public ImageSource? Image => null;
+    public virtual ImageSource? Image => null;
     public virtual string Text => label;
     public virtual object Content => label;
     // AvalonEdit would open its own tooltip for it at once; CompletionDetails shows the details instead.

@@ -1,5 +1,5 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ad="clr-namespace:AvalonDock;assembly=AvalonDock"
                     xmlns:adc="clr-namespace:AvalonDock.Controls;assembly=AvalonDock"
                     xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
@@ -385,7 +385,7 @@
  </DataTemplate>
  <!-- The menu of a document tab. Its DataContext is the tab's LayoutItem: Model is the document, and LayoutElement.Root.Manager.DataContext
       the shell, whose tab commands take the document so they act on this tab and not on the active one. -->
- <ContextMenu x:Key="StudioDocumentContextMenu">
+ <ContextMenu x:Key="StudioDocumentContextMenu" contributed:ContributedItems.Place="TabContext">
   <MenuItem Header="Close" c:Ui.Icon="Close" Command="{Binding CloseCommand}"/>
   <MenuItem Header="Close other tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseOtherDocumentsCommand}" CommandParameter="{Binding Model}"/>
   <MenuItem Header="Close tabs to the right" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseDocumentsToRightCommand}" CommandParameter="{Binding Model}"/>

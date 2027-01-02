@@ -1,0 +1,56 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.ExtensionsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Extensions"
+             MinWidth="560">
+    <Grid Background="{DynamicResource SurfaceBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+
+        <!-- What the last installation came to -->
+        <StackPanel Grid.Row="0"
+                    Margin="14,10,14,0">
+            <TextBlock Text="{Binding Status}"
+                       TextWrapping="Wrap"
+                       Visibility="{Binding Status, Converter={StaticResource Presence}}" />
+            <TextBlock Margin="0,4,0,0"
+                       Foreground="{DynamicResource WarningBrush}"
+                       Text="Start WpfStudio again to finish."
+                       TextWrapping="Wrap"
+                       Visibility="{Binding IsRestartNeeded, Converter={StaticResource BooleanToVisibility}}" />
+        </StackPanel>
+
+        <!-- Lists -->
+        <TabControl Grid.Row="1"
+                    Margin="14,10">
+            <TabItem Header="Browse">
+                <local:GalleryView DataContext="{Binding Gallery}" />
+            </TabItem>
+            <TabItem Header="Installed">
+                <local:InstalledExtensionsView DataContext="{Binding Installed}" />
+            </TabItem>
+            <TabItem Header="Galleries">
+                <local:GallerySourcesView DataContext="{Binding Sources}" />
+            </TabItem>
+        </TabControl>
+
+        <!-- What belongs to an installed extension, over the lists -->
+        <local:CompanionsView Grid.Row="1"
+                              DataContext="{Binding Companions}"
+                              Visibility="{Binding IsShown, Converter={StaticResource BooleanToVisibility}}" />
+
+        <!-- Review of a package, over the lists until the user has decided -->
+        <ContentControl Grid.Row="0"
+                        Grid.RowSpan="2"
+                        Content="{Binding Review}"
+                        Visibility="{Binding Review, Converter={StaticResource Presence}}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="{x:Type local:InstallReviewViewModel}">
+                    <local:InstallReviewView />
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </Grid>
+</UserControl>

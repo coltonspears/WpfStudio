@@ -252,7 +252,7 @@ public sealed partial class ProjectFileEditor
     }
 
     /// <summary>Adds a child on a line of its own after the parent's last element, keeping the parent's closing tag on its line.</summary>
-    private static void Append(XElement parent, XElement child, string indent)
+    internal static void Append(XElement parent, XElement child, string indent)
     {
         if (parent.Elements().LastOrDefault() is { } last) { last.AddAfterSelf(new XText(indent), child); return; }
         var closing = parent.LastNode is XText text && string.IsNullOrWhiteSpace(text.Value) ? text : null;
@@ -261,15 +261,15 @@ public sealed partial class ProjectFileEditor
     }
 
     /// <summary>The line break and indentation written before an element; empty when it shares its line with what precedes it.</summary>
-    private static string IndentOf(XElement element) =>
+    internal static string IndentOf(XElement element) =>
         element.PreviousNode is XText text && string.IsNullOrWhiteSpace(text.Value) && text.Value.LastIndexOf('\n') is >= 0 and var line ? text.Value[line..] : "";
 
     /// <summary>The indentation of a parent's children: that of the ones it has, else one step in from its own.</summary>
-    private static string ChildIndent(XElement parent) =>
+    internal static string ChildIndent(XElement parent) =>
         parent.Elements().LastOrDefault() is { } last ? IndentOf(last) : IndentOf(parent) is { Length: > 0 } own ? own + Unit(parent) : "";
 
     /// <summary>One step of indentation as the file writes it, measured between an element and its parent; two spaces when the file gives no example.</summary>
-    private static string Unit(XElement element)
+    internal static string Unit(XElement element)
     {
         for (var current = element; current.Parent is { } parent; current = parent)
         {

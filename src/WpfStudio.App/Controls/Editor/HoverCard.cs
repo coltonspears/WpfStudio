@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
+using WpfStudio.App.Controls.Editor.Help;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Runtime.Debugging;
@@ -19,7 +20,14 @@ internal sealed record HoverParts(QuickInfoResult? QuickInfo, string? DataTip, s
 {
     /// <summary>The shape of XAML path markup under the pointer.</summary>
     public WpfStudio.App.Features.XamlColours.XamlGeometryShape? Geometry { get; init; }
-    public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0 && Geometry is null;
+
+    /// <summary>
+    /// What extensions say: texts, Markdown and elements of the window.
+    /// </summary>
+    public IReadOnlyList<object> Others { get; init; } = [];
+
+    public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0 && Geometry is null
+        && Others.Count == 0;
 }
 
 /// <summary>Whether the hovered expression is pinned to its line, and what changes that, answering whether it is pinned then.</summary>
@@ -55,6 +63,11 @@ internal sealed class HoverCard(TextEditor editor)
         {
             Separate();
             foreach (var diagnostic in parts.Diagnostics) card.Children.Add(DiagnosticRow(diagnostic));
+        }
+        foreach (var other in parts.Others)
+        {
+            Separate();
+            card.Children.Add(HelpContent.ElementOf(other, editor));
         }
         return card;
     }

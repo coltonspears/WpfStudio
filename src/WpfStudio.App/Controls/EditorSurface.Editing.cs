@@ -8,6 +8,7 @@ using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.Controls;
 
@@ -163,7 +164,11 @@ public sealed partial class EditorSurface
     internal bool ToggleComment()
     {
         if (IsReadOnly || ViewModel is not { } vm) return false;
-        if (vm.FileType.Comment is not { } marker) return false;
+        if (vm.FileType.Comment is not { } marker)
+        {
+            return Asks(CodeCommand.Comment) || ToggleRuleComment(vm);
+        }
+
         if (marker == FileType.MarkupComment) { ToggleBlockComment(marker, "-->"); return true; }
         var (first, last) = TouchedLines();
         var lines = new List<(DocumentLine Line, int Indent)>();
@@ -184,6 +189,19 @@ public sealed partial class EditorSurface
                 if (at + length < line.EndOffset && Document.GetCharAt(at + length) == ' ') length++;
                 Document.Remove(at, length);
             }
+        return true;
+    }
+
+    // Some languages have no comments to the end of the line.
+    private bool ToggleRuleComment(EditorViewModel file)
+    {
+        if (file.FileType.Rules?.BlockComment is not { } block)
+        {
+            return false;
+        }
+
+        ToggleBlockComment(block.Open, block.Close);
+
         return true;
     }
 

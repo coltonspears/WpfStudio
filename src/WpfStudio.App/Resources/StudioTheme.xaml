@@ -9,6 +9,7 @@
  <ResourceDictionary.MergedDictionaries>
   <ResourceDictionary Source="EditorMenus.xaml"/>
   <ResourceDictionary Source="EditorPopups.xaml"/>
+  <ResourceDictionary Source="ListViewStyles.xaml"/>
  </ResourceDictionary.MergedDictionaries>
 
  <!-- A binding to an attached property needs its Path= here: {Binding Path=(c:Ui.Icon)}. Without it WPF looks for the prefix in the view
@@ -1134,6 +1135,12 @@
       <Grid MinHeight="20">
        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
        <c:Glyph Kind="{Binding KindGlyph}" Foreground="{Binding KindBrush}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center"/>
+       <!-- An extension's entry can have a picture of its own. -->
+       <Image Width="16"
+              Height="16"
+              Margin="0,0,7,0"
+              VerticalAlignment="Center"
+              Source="{Binding Image}"/>
        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="&#x2605; " Foreground="{DynamicResource AccentBrush}" Visibility="{Binding StarVisibility}"/>
         <ed:CompletionLabel Label="{Binding Label}"/>

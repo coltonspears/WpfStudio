@@ -4,11 +4,21 @@
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels"
              xmlns:controls="clr-namespace:WpfStudio.App.Controls"
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed"
+             xmlns:added="clr-namespace:WpfStudio.App.Features.Extensions.Explorer"
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
              xmlns:workbench="clr-namespace:WpfStudio.App.Features.Workbench"
              xmlns:nesting="clr-namespace:WpfStudio.Core.Projects.FileNesting;assembly=WpfStudio.Core">
   <UserControl.Resources>
-    <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNode}" ItemsSource="{Binding Children}">
+    <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNode}">
+      <!-- The node's own children, and the rows of extensions around them -->
+      <HierarchicalDataTemplate.ItemsSource>
+        <MultiBinding Converter="{x:Static added:RowsConverter.Instance}">
+          <Binding />
+          <Binding Path="DataContext.Explorer.Added" RelativeSource="{RelativeSource AncestorType=TreeView}" />
+          <Binding Path="DataContext.Explorer.Added.Generation" RelativeSource="{RelativeSource AncestorType=TreeView}" FallbackValue="0" />
+        </MultiBinding>
+      </HierarchicalDataTemplate.ItemsSource>
       <DockPanel HorizontalAlignment="Left" ToolTip="{Binding ToolTip}">
         <DockPanel.Style>
           <Style TargetType="DockPanel">
@@ -26,6 +36,9 @@
                         Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibility}}" />
         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       </DockPanel>
+    </HierarchicalDataTemplate>
+    <HierarchicalDataTemplate DataType="{x:Type added:EntryRow}" ItemsSource="{Binding Children}">
+      <added:EntryRowView />
     </HierarchicalDataTemplate>
     <!-- In place of the tree's own menu while several files or folders are selected. -->
     <ContextMenu x:Key="SeveralMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
@@ -127,9 +140,9 @@
     </Border>
     <Grid>
       <TextBlock Text="{Binding Explorer.NoMatchesText}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="{Binding Explorer.ShowNoMatches, Converter={StaticResource BooleanToVisibility}}" />
-      <TreeView x:Name="ExplorerTree" ContextMenuOpening="PrepareMenu" b:ExplorerMarks.Explorer="{Binding Explorer}" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:TreeClicks.Command="{Binding PreviewNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay}">
+      <TreeView x:Name="ExplorerTree" added:EntryActions.Entries="{Binding Explorer.Added}" added:EntryDragging.IsEnabled="True" ContextMenuOpening="PrepareMenu" b:ExplorerMarks.Explorer="{Binding Explorer}" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:TreeClicks.Command="{Binding PreviewNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay, Converter={x:Static added:OwnNodeConverter.Instance}}">
         <TreeView.ContextMenu>
-          <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <ContextMenu contributed:ContributedItems.Place="{Binding Explorer.SelectedNode.Kind, Converter={x:Static contributed:NodePlaceConverter.Instance}}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="Build" c:Ui.Icon="Build" Command="{Binding BuildSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Rebuild" Command="{Binding RebuildSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Clean" c:Ui.Icon="Trash" Command="{Binding CleanSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />

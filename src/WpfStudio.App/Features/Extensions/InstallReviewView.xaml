@@ -1,0 +1,117 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.InstallReviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Extensions"
+             xmlns:pictures="clr-namespace:WpfStudio.App.Features.Extensions.Pictures">
+    <Grid Background="{DynamicResource SurfaceBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Extension and verdict -->
+        <StackPanel Grid.Row="0"
+                    Margin="20,16,20,8">
+            <DockPanel>
+                <pictures:ExtensionIcon Width="56"
+                                        Height="56"
+                                        Margin="0,0,16,0"
+                                        b:WhenShown.Command="{Binding LoadPictureCommand}"
+                                        DockPanel.Dock="Left"
+                                        Picture="{Binding Picture}"
+                                        Title="{Binding Title, Mode=OneWay}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock FontSize="18"
+                               FontWeight="SemiBold"
+                               Text="{Binding Title}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Margin="0,3,0,0"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Text="{Binding Origin}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,12,0,0">
+                <c:Glyph Width="16"
+                         Height="16"
+                         Margin="0,1,8,0"
+                         VerticalAlignment="Top"
+                         DockPanel.Dock="Left"
+                         Kind="{Binding VerdictIcon}" />
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold"
+                               Text="{Binding Verdict}" />
+                    <TextBlock Margin="0,2,0,0"
+                               Text="{Binding Summary}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock Margin="0,8,0,0"
+                       Foreground="{DynamicResource WarningBrush}"
+                       Text="{Binding Problems}"
+                       TextWrapping="Wrap"
+                       Visibility="{Binding Problems, Converter={StaticResource Presence}}" />
+        </StackPanel>
+
+        <!-- Details -->
+        <TabControl Grid.Row="1"
+                    Margin="20,0">
+            <TabItem Header="Licence">
+                <TextBox AutomationProperties.Name="Licence"
+                         BorderThickness="0"
+                         IsReadOnly="True"
+                         Text="{Binding License, Mode=OneWay}"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" />
+            </TabItem>
+            <TabItem Header="What is missing">
+                <ListBox AutomationProperties.Name="What is missing"
+                         BorderThickness="0"
+                         ItemsSource="{Binding Findings}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}"
+                                       TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </TabItem>
+            <TabItem Header="Other extensions"
+                     Visibility="{Binding HasCompanions, Converter={StaticResource BooleanToVisibility}}">
+                <DockPanel>
+                    <TextBlock Margin="4,6"
+                               DockPanel.Dock="Top"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Text="These aren't in the package. Once it is installed you can fetch them one by one."
+                               TextWrapping="Wrap" />
+                    <ListBox AutomationProperties.Name="Other extensions"
+                             BorderThickness="0"
+                             ItemsSource="{Binding Companions}" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+
+        <!-- Decision -->
+        <DockPanel Grid.Row="2"
+                   Margin="20,12,20,16">
+            <Button Margin="8,0,0,0"
+                    DockPanel.Dock="Right"
+                    Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ExtensionsPage}}}"
+                    Content="Accept and install"
+                    IsEnabled="{Binding CanInstall}"
+                    Style="{StaticResource AccentButton}" />
+            <Button Margin="12,0,0,0"
+                    DockPanel.Dock="Right"
+                    Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ExtensionsPage}}}"
+                    Content="Cancel" />
+            <TextBlock VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedBrush}"
+                       Text="Extensions run inside WpfStudio with your rights: they can read and change your files and use the network. Install only what you trust."
+                       TextWrapping="Wrap" />
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -83,6 +83,12 @@ public static class UserSnippets
         return new(snippets, problems, files);
     }
 
+    /// <summary>
+    /// Whether snippets of a language can be used here.
+    /// </summary>
+    /// <param name="language">What Visual Studio calls it, such as "CSharp".</param>
+    public static bool Supports(string language) => VsSnippetReader.ExtensionFor(language) is not null;
+
     public static bool IsSnippetFile(string path) =>
         Path.GetExtension(path).Equals(".snippet", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase);
 

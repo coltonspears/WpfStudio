@@ -25,6 +25,16 @@ public sealed partial class DialogViewModel(IClipboardService clipboard) : Obser
     public required IReadOnlyList<DialogChoice> Choices { get; init; }
 
     /// <summary>
+    /// What shows below the text, as an extension has made it. Null for nothing.
+    /// </summary>
+    public object? Content { get; init; }
+
+    /// <summary>
+    /// Whether there is something below the text.
+    /// </summary>
+    public bool HasContent => Content is not null;
+
+    /// <summary>
     /// What the dialog is about.
     /// </summary>
     public DialogKind Kind { get; init; }

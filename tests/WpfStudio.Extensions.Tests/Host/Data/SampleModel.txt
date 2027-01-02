@@ -1,0 +1,338 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Pipelines;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.Extensibility;
+using Microsoft.VisualStudio.Extensibility.Commands;
+using Microsoft.VisualStudio.Extensibility.Documents;
+using Microsoft.VisualStudio.Extensibility.Editor;
+using Microsoft.VisualStudio.Extensibility.LanguageServer;
+using Microsoft.VisualStudio.Extensibility.Shell;
+using Microsoft.VisualStudio.Extensibility.ToolWindows;
+using Microsoft.VisualStudio.Extensibility.UI;
+using Microsoft.VisualStudio.RpcContracts.LanguageServerProvider;
+using Microsoft.VisualStudio.RpcContracts.Documents;
+using Microsoft.VisualStudio.RpcContracts.ProgressReporting;
+using Microsoft.VisualStudio.RpcContracts.RemoteUI;
+
+namespace SampleModel
+{
+    [VisualStudioContribution]
+    internal class SampleEntry : Extension
+    {
+        public override ExtensionConfiguration ExtensionConfiguration => new()
+        {
+            Metadata = new("Sample.Model", ExtensionAssemblyVersion, "Ada Example", "Sample Model", "Counts.")
+        };
+
+        protected override void InitializeServices(IServiceCollection services)
+        {
+            base.InitializeServices(services);
+            services.AddSingleton<Counter>();
+            services.AddScoped<Notes>();
+        }
+    }
+
+    public class Counter
+    {
+        public static List<string> Seen { get; } = new();
+
+        public static void Note(string text)
+        {
+            lock (Seen)
+            {
+                Seen.Add(text);
+            }
+        }
+
+        public int Count { get; set; }
+    }
+
+    public class Notes
+    {
+        private readonly VisualStudioExtensibility _extensibility;
+
+        public Notes(VisualStudioExtensibility extensibility) => _extensibility = extensibility;
+
+        public async Task WriteAsync(string text, CancellationToken cancellationToken)
+        {
+            using var channel = await _extensibility.Views().Output.CreateOutputChannelAsync("Sample", cancellationToken);
+            await channel.WriteLineAsync(text);
+        }
+    }
+
+    internal static class Menus
+    {
+        [VisualStudioContribution]
+        public static MenuConfiguration Tools => new("%Sample.Menu%")
+        {
+            Placements = [CommandPlacement.KnownPlacements.ToolsMenu],
+            Children =
+            [
+                MenuChild.Command<CountCommand>(),
+                MenuChild.Separator,
+                MenuChild.Command<BrokenCommand>(),
+            ],
+        };
+
+        [VisualStudioContribution]
+        public static ToolbarConfiguration WindowBar => new("Window bar") { Children = [ToolbarChild.Command<CountCommand>()] };
+
+        [VisualStudioContribution]
+        public static DocumentTypeConfiguration Foo => new("foo") { FileExtensions = [".foo"], BaseDocumentType = LanguageServerProvider.LanguageServerBaseDocumentType };
+    }
+
+    [VisualStudioContribution]
+    internal class CountCommand : Command
+    {
+        private readonly Counter _counter;
+        private readonly Notes _notes;
+
+        public CountCommand(Counter counter, Notes notes)
+        {
+            _counter = counter;
+            _notes = notes;
+        }
+
+        public override CommandConfiguration CommandConfiguration => new("%Sample.Count%")
+        {
+            TooltipText = "Counts one more",
+            Icon = new(ImageMoniker.KnownValues.Add, IconSettings.IconAndText),
+            Shortcuts = [new(ModifierKey.ControlShift, Key.G)],
+            EnabledWhen = ActivationConstraint.ClientContext(ClientContextKey.Shell.ActiveSelectionFileName, @"\.cs$"),
+        };
+
+        public override async Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken)
+        {
+            _counter.Count++;
+            DisplayName = $"Counted {_counter.Count}";
+            await _notes.WriteAsync($"{_counter.Count} {Path.GetFileName((await context.GetSelectedPathAsync(cancellationToken)).LocalPath)}", cancellationToken);
+        }
+    }
+
+    [VisualStudioContribution]
+    internal class BrokenCommand : Command
+    {
+        public override CommandConfiguration CommandConfiguration => new("Break");
+
+        public override Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken) => throw new InvalidOperationException("It broke.");
+    }
+
+    [VisualStudioContribution]
+    internal class AskCommand : Command
+    {
+        public override CommandConfiguration CommandConfiguration => new("Ask") { Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu] };
+
+        public override async Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken)
+        {
+            var shell = Extensibility.Shell();
+            Counter.Note($"ok {await shell.ShowPromptAsync("Really?", PromptOptions.OKCancel, cancellationToken)}");
+            Counter.Note($"name {await shell.ShowPromptAsync("Your name?", new InputPromptOptions { Title = "Name", DefaultText = "Ada" }, cancellationToken)}");
+            Counter.Note($"dialog {await shell.ShowDialogAsync(new SampleControl(new SampleData()), "A dialog", cancellationToken)}");
+            await shell.ShowToolWindowAsync<SampleWindow>(activate: true, cancellationToken);
+            using (var progress = await shell.StartProgressReportingAsync("Working", cancellationToken))
+            {
+                progress.Report(new ProgressStatus(50, null));
+            }
+        }
+    }
+
+    [VisualStudioContribution]
+    internal class EditCommand : Command
+    {
+        public override CommandConfiguration CommandConfiguration => new("Shout") { Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu] };
+
+        public override async Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken)
+        {
+            using var view = await context.GetActiveTextViewAsync(cancellationToken);
+            var line = view.Document.Lines[1];
+            await Extensibility.Editor().EditAsync(batch =>
+            {
+                var editor = view.Document.AsEditable(batch);
+                editor.Replace(line.Text, line.Text.CopyToString().ToUpperInvariant());
+                editor.Insert(0, "// loud\r\n");
+                view.AsEditable(batch).SetSelections([new Selection(line.Text)]);
+            }, cancellationToken);
+        }
+    }
+
+    [DataContract]
+    internal class SampleData : NotifyPropertyChangedObject
+    {
+        private string _text = "nothing yet";
+
+        public SampleData() => Press = new AsyncCommand((parameter, cancellationToken) =>
+        {
+            Text = $"pressed with {parameter}";
+            Items.Add(Text);
+
+            return Task.CompletedTask;
+        });
+
+        [DataMember]
+        public string Text
+        {
+            get => _text;
+            set => SetProperty(ref _text, value);
+        }
+
+        [DataMember]
+        public AsyncCommand Press { get; }
+
+        [DataMember]
+        public ObservableList<string> Items { get; } = new();
+    }
+
+    internal class SampleControl : RemoteUserControl
+    {
+        public SampleControl(object data) : base(data)
+        {
+        }
+
+        public override Task ControlLoadedAsync(CancellationToken cancellationToken)
+        {
+            Counter.Note("loaded");
+
+            return Task.CompletedTask;
+        }
+    }
+
+    [VisualStudioContribution]
+    internal class SampleWindow : ToolWindow
+    {
+        public SampleWindow() => Title = "Sample window";
+
+        public override ToolWindowConfiguration ToolWindowConfiguration => new()
+        {
+            Placement = ToolWindowPlacement.DocumentWell,
+            Toolbar = new ToolWindowToolbar(Menus.WindowBar),
+        };
+
+        public override Task<IRemoteUserControl> GetContentAsync(CancellationToken cancellationToken) => Task.FromResult<IRemoteUserControl>(new SampleControl(new SampleData()));
+    }
+
+    [VisualStudioContribution]
+    internal class SampleListener : ExtensionPart, ITextViewOpenClosedListener, ITextViewChangedListener, ITextViewMarginProvider
+    {
+        public SampleListener(Extension extension, VisualStudioExtensibility extensibility) : base(extension, extensibility)
+        {
+        }
+
+        public TextViewExtensionConfiguration TextViewExtensionConfiguration => new() { AppliesTo = [DocumentFilter.FromGlobPattern("**/*.cs", true)] };
+
+        public TextViewMarginProviderConfiguration TextViewMarginProviderConfiguration => new(marginContainer: ContainerMarginPlacement.KnownValues.BottomRightCorner) { Before = [MarginPlacement.KnownValues.RowMargin] };
+
+        public Task TextViewOpenedAsync(ITextViewSnapshot textView, CancellationToken cancellationToken)
+        {
+            Counter.Note($"opened {textView.Document.Lines.Count}");
+
+            return Task.CompletedTask;
+        }
+
+        public Task TextViewClosedAsync(ITextViewSnapshot textView, CancellationToken cancellationToken)
+        {
+            Counter.Note("closed");
+
+            return Task.CompletedTask;
+        }
+
+        public Task TextViewChangedAsync(TextViewChangedArgs args, CancellationToken cancellationToken)
+        {
+            if (args.Edits.Count > 0)
+            {
+                Counter.Note($"edited {args.Edits[0].Range.Start.Offset} '{args.Edits[0].Text}' {args.BeforeTextView.Document.Length} {args.AfterTextView.Document.Length}");
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IRemoteUserControl> CreateVisualElementAsync(ITextViewSnapshot textView, CancellationToken cancellationToken) => Task.FromResult<IRemoteUserControl>(new SampleControl(new SampleData()));
+    }
+
+    [VisualStudioContribution]
+    internal class WatchCommand : Command
+    {
+        public override CommandConfiguration CommandConfiguration => new("Watch") { Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu] };
+
+        public override async Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken)
+        {
+            await Extensibility.Documents().SubscribeAsync(new Watcher(), null, cancellationToken);
+            var file = new Uri(Path.Combine(Path.GetDirectoryName((await context.GetSelectedPathAsync(cancellationToken)).LocalPath), "Notes.cs"));
+            var document = await Extensibility.Documents().OpenDocumentAsync(file, cancellationToken);
+            await document.SaveAsync(Extensibility, cancellationToken);
+            await document.CloseAsync(SaveDocumentOption.NoSave, Extensibility, cancellationToken);
+        }
+    }
+
+    internal class Watcher : IDocumentEventsListener
+    {
+        public Task OpenedAsync(DocumentEventArgs e, CancellationToken token) => NoteAsync("open", e);
+
+        public Task ClosedAsync(DocumentEventArgs e, CancellationToken token) => NoteAsync("close", e);
+
+        public Task SavingAsync(DocumentEventArgs e, CancellationToken token) => Task.CompletedTask;
+
+        public Task SavedAsync(DocumentEventArgs e, CancellationToken token) => NoteAsync("save", e);
+
+        public Task RenamedAsync(RenamedDocumentEventArgs e, CancellationToken token) => Task.CompletedTask;
+
+        public Task ShownAsync(DocumentEventArgs e, CancellationToken token) => Task.CompletedTask;
+
+        public Task HiddenAsync(DocumentEventArgs e, CancellationToken token) => Task.CompletedTask;
+
+        public void Dispose()
+        {
+        }
+
+        private static Task NoteAsync(string what, DocumentEventArgs e)
+        {
+            Counter.Note($"{what} {Path.GetFileName(e.Moniker.LocalPath)}");
+
+            return Task.CompletedTask;
+        }
+    }
+
+    [VisualStudioContribution]
+    public class SampleServer : LanguageServerProvider
+    {
+        public static Func<Stream> Connect { get; set; }
+
+        public override LanguageServerProviderConfiguration LanguageServerProviderConfiguration => new("%Sample.Server%", [DocumentFilter.FromDocumentType("foo")]);
+
+        public override Task<IDuplexPipe> CreateServerConnectionAsync(CancellationToken cancellationToken)
+        {
+            var stream = Connect();
+
+            return Task.FromResult<IDuplexPipe>(new Pipes(PipeReader.Create(stream), PipeWriter.Create(stream)));
+        }
+
+        public override Task OnServerInitializationResultAsync(ServerInitializationResult result, LanguageServerInitializationFailureInfo failure, CancellationToken cancellationToken)
+        {
+            Counter.Note($"server {result}");
+
+            return Task.CompletedTask;
+        }
+
+        private sealed class Pipes(PipeReader input, PipeWriter output) : IDuplexPipe
+        {
+            public PipeReader Input => input;
+
+            public PipeWriter Output => output;
+        }
+    }
+
+    [VisualStudioContribution]
+    internal class UnluckyCommand : Command
+    {
+        public UnluckyCommand() => throw new InvalidOperationException("Not today.");
+
+        public override CommandConfiguration CommandConfiguration => new("Never");
+
+        public override Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

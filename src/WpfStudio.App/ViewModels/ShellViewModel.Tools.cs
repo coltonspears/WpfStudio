@@ -18,6 +18,7 @@ public sealed partial class ShellViewModel
         new(Workbenches.Profiler, "Memory profiler", MemoryProfiler),
         new(Workbenches.Performance, "Performance profiler", PerformanceProfiler),
         new(Workbenches.ApiClient, "API client", Features.ApiClient),
+        new(Workbenches.Extensions, "Extensions", Features.Extensions),
         new(Workbenches.Designer, "XAML Designer", Designer),
         new(Workbenches.LiveInspection, "Live XAML", LiveInspection),
     ];

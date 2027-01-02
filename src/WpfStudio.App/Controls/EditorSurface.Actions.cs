@@ -1,6 +1,8 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Snippets;
+using WpfStudio.App.Controls.Editor.Help;
+using WpfStudio.App.Features.Extensions.Languages;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Text;
@@ -34,6 +36,7 @@ public sealed partial class EditorSurface
         if (spelling is { } unknown && vm.Preferences?.Spelling is { } checker) corrections = await checker.SuggestAsync(unknown.Word);
         try { await vm.RefreshQuickFixesAsync(CaretOffset); }
         catch (Exception ex) { vm.LanguageStatus = ex.Message; }
+        var offered = vm.CodeHelp is { } help ? await help.FindActionsAsync(this.PlaceAt(CaretOffset)) : [];
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
         if (spelling is { } word) AddSpellingActions(menu, vm, word.Start, word.Word, corrections);
@@ -53,6 +56,7 @@ public sealed partial class EditorSurface
             // A TextBlock header keeps underscores in titles from becoming access keys.
             menu.Items.Add(new MenuItem { Header = new TextBlock { Text = item.Title }, Command = item.Command, CommandParameter = item.Parameter, ToolTip = item.Fix ? "Code fix" : "Refactoring" });
         }
+        OfferedActions.AddTo(menu, offered, vm);
         if (menu.Items.Count == 0)
         {
             menu.Items.Add(new MenuItem { Header = new TextBlock { Text = vm.LanguageStatus is { Length: > 0 } status ? status : "No quick actions here" }, IsEnabled = false });
@@ -60,6 +64,25 @@ public sealed partial class EditorSurface
         }
         if (menu.Items[0] is MenuItem first) first.Focus();
     }
+
+    /// <summary>
+    /// Ctrl+. in a file that WpfStudio has no quick actions for: those of extensions, or else the editor's menu.
+    /// </summary>
+    /// <param name="vm">The file.</param>
+    private async Task ShowActionsOrMenuAsync(EditorViewModel vm)
+    {
+        if (vm.CodeHelp is not null && await vm.CodeHelp.ProbeActionsAsync(this.PlaceAt(CaretOffset)) is not null)
+        {
+            await ShowQuickActionsAsync(vm);
+        }
+        else if (ContextMenu is not null && ReferenceEquals(vm, ViewModel))
+        {
+            vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault);
+            ContextMenu.PlacementTarget = this;
+            ContextMenu.IsOpen = true;
+        }
+    }
+
     private void AddSpellingActions(ContextMenu menu, EditorViewModel vm, int start, string word, IReadOnlyList<string> corrections)
     {
         if (!IsReadOnly)

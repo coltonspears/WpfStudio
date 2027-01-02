@@ -8,6 +8,7 @@ using WpfStudio.App.Features.Agents.Conversations;
 using WpfStudio.App.Features.Api;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Designer;
+using WpfStudio.App.Features.Extensions;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.Packages;
 using WpfStudio.App.Features.Performance;
@@ -41,7 +42,7 @@ public static class StudioServices
     private static string DataDirectory(IServiceProvider services) => services.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory;
 
     public static IServiceCollection AddWpfStudio(this IServiceCollection services, IUiDispatcher dispatcher) => services
-        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
+        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddExtensions().AddShell();
 
     public static IServiceCollection AddStudioCore(this IServiceCollection services, IUiDispatcher dispatcher)
     {
@@ -262,6 +263,8 @@ public static class StudioServices
         services.AddSingleton(sp => new WpfStudio.Workspace.Runtimes.RuntimeInstaller(sp.GetRequiredService<System.Net.Http.IHttpClientFactory>().CreateClient("dotnet-releases"),
             sp.GetRequiredService<WpfStudio.Workspace.Runtimes.IInstallerLauncher>(), System.IO.Path.Combine(DataDirectory(sp), "downloads")));
         services.AddSingleton<WpfStudio.App.Features.Runtimes.RuntimeCheckServices>();
+        services.AddSingleton(provider => new WpfStudio.App.Features.Keymap.KeymapService(
+            new WpfStudio.Core.Keymap.KeymapStore(provider.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory)));
         services.AddSingleton<ShellToolServices>();
         services.AddSingleton<ShellPanes>();
         services.AddSingleton<ShellLanguageServices>();
