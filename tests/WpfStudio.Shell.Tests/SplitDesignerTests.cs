@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Features.Designer;
+using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
@@ -157,14 +158,24 @@ public sealed class SplitDesignerTests
                 editor.SetXamlProjects([.. editor.XamlProjects]);
             }
             editor.SetXamlContextUnavailable(null);
-            await Task.Delay(200);
+
+            // Opening the preview again waits its turn on this thread. After that turn it is under way, which leaves the preview out of
+            // date, or done and counted.
+            await test.Services.GetRequiredService<IUiDispatcher>().InvokeAsync(() => { });
+
+            Assert.True(test.Shell.Designer.IsCurrent);
             Assert.Equal(revision + 2, editor.XamlContextRevision);
             Assert.Equal(renders, client.Renders);
             Assert.True(split.HasLiveDesigner);
 
             editor.SetXamlProjects([.. editor.XamlProjects.Select(project => project with { OutputPath = Path.Combine(test.Root, "elsewhere") })]);
             await UntilAsync(() => client.Renders > renders && split.HasLiveDesigner, "the split previews its file with the project as it is now");
-        }, services => services.AddSingleton<IPreviewClient>(client));
+        }, services =>
+        {
+            services.AddSingleton<IPreviewClient>(client);
+            // The test tells of the changed files itself. News of the files it has just written would count as well.
+            services.AddSingleton<KnownSourceWatcherFactory>((_, _, _, _, _) => new SilentWatcher());
+        });
     }
 
     [Fact]

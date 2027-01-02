@@ -92,11 +92,4 @@ public sealed class XamlDiagnosticsTests
         Assert.DoesNotContain(issue, test.Shell.Diagnostics);
         Assert.DoesNotContain(issue, test.Shell.WpfExplorer.Issues);
     }
-
-    private sealed class SilentWatcher : IKnownSourceWatcher, IOpenDocumentWatcher
-    {
-        public string? Status => null;
-        public void Watch(IEnumerable<string> paths) { }
-        public void Dispose() { }
-    }
 }
